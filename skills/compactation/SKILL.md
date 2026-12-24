@@ -1,6 +1,17 @@
 ---
 name: compactation
 description: Use when compacting or summarizing context mid-task, when a session nears a context budget, when large tool outputs or logs crowd active context, before a model switch or after provider compaction, or when a repository contains COMPACTATION.md. Keeps raw evidence on disk in a content-addressed store, builds a model-budget-aware working projection, and retrieves exact bytes before making consequential claims.
+version: 0.1.0
+author: Andrew White (@awdemos), Hermes Agent
+license: MITNCOAI-1.0
+platforms: [linux, macos, windows]
+metadata:
+  hermes:
+    tags: [context-management, compaction, evidence, provenance, verification]
+    category: software-development
+    upstream:
+      repo: awdemos/compactation
+      path: skills/compactation
 ---
 
 # Compactation

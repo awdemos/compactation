@@ -273,7 +273,7 @@ external controls.
 ## 12. Companion documents
 
 - `COMPACTATION.md`: the agent-facing contract.
-- `SKILL.md` in `skill/compactation/`: the installable skill.
+- `SKILL.md` in `skills/compactation/`: the installable skill.
 - `docs/TRACEABILITY.md`: source-to-implementation matrix.
 - `docs/VALIDATION.md`: experiment plan for the 37 percent expectation.
 - `CHANGELOG.md`: version history and release checksums.

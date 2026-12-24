@@ -20,10 +20,10 @@ adopter `AGENTS.md` snippet from `README.md`.
 
 - `COMPACTATION.md`: canonical standard dropped into adopting repos.
 - `tools/compactation.py`: stdlib-only reference CLI.
-- `skill/compactation/SKILL.md`: installable skill instructions and policy/claims schemas.
-- `skill/compactation/compactation.py`: bundled CLI copy (must equal `tools/compactation.py` byte for byte).
-- `skill/compactation/default-policy.json`: bundled `compactation/policy/0.1.0` policy.
-- `skill/compactation/default-protocol.md`: fallback protocol when an adopting repo has no `COMPACTATION.md`.
+- `skills/compactation/SKILL.md`: installable skill instructions and policy/claims schemas.
+- `skills/compactation/compactation.py`: bundled CLI copy (must equal `tools/compactation.py` byte for byte).
+- `skills/compactation/default-policy.json`: bundled `compactation/policy/0.1.0` policy.
+- `skills/compactation/default-protocol.md`: fallback protocol when an adopting repo has no `COMPACTATION.md`.
 - `index.html` and `public/index.html`: static landing page and deployed copy. Keep byte-identical.
 - `tests/test_compactation.py`: unittest suite (also asserts the parity and template sync rules above).
 - `tools/make_release_metadata.py`: generates `CHANGELOG.md` checksum block and `sbom.spdx.json` for a release.
@@ -43,7 +43,7 @@ adopter `AGENTS.md` snippet from `README.md`.
 
 ## Files that must stay in sync
 
-1. After editing `tools/compactation.py`, copy it: `cp tools/compactation.py skill/compactation/compactation.py`.
+1. After editing `tools/compactation.py`, copy it: `cp tools/compactation.py skills/compactation/compactation.py`.
 2. The fenced `markdown` output block starting `## Compactation - <scope>` is byte-identical in `COMPACTATION.md`, `SKILL.md`, and `default-protocol.md`. Field names and literals (such as `Integrity: verified` and `Validation status: unvalidated (see docs/VALIDATION.md)`) match what `cmd_report` emits.
 3. After editing `index.html`, run `cp index.html public/index.html`.
 4. If policy semantics or operations behavior changes, bump the minor version (pre-1.0 semver). Keep policy schema `compactation/policy/0.1.0` unless the policy format itself changes, and preserve legacy policy derivation.
