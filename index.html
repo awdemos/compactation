@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Compactation.md - Evidence-led context strategy for coding agents</title>
-  <meta name="description" content="An open-source standard for assisting agents in managing their compactation strategy with the model or models they are using. Capture before compacting, project with declared losses, verify, and rehydrate before reporting.">
+  <title>Compactation.md - Keep the evidence when agents compact context</title>
+  <meta name="description" content="An open standard and small Python tool that help coding agents save raw evidence before compacting context, so they can check exact original bytes instead of trusting a summary.">
   <meta name="theme-color" content="#0b1020">
   <link rel="canonical" href="https://compactation.dev">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://compactation.dev">
-  <meta property="og:title" content="Compactation.md - Evidence-led context strategy for coding agents">
-  <meta property="og:description" content="Compact your context, never the evidence. An open-source standard with a content-addressed ledger, declared losses, and verified rehydration.">
+  <meta property="og:title" content="Compactation.md - Keep the evidence when agents compact context">
+  <meta property="og:description" content="Save the raw evidence before compacting context. An open standard with a hash-addressed ledger, explicit omissions, and checks against the original bytes.">
   <meta property="og:image" content="https://compactation.dev/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Compactation.md - Evidence-led context strategy for coding agents">
-  <meta name="twitter:description" content="Compact your context, never the evidence. An open-source standard with a content-addressed ledger, declared losses, and verified rehydration.">
+  <meta name="twitter:title" content="Compactation.md - Keep the evidence when agents compact context">
+  <meta name="twitter:description" content="Save the raw evidence before compacting context. An open standard with a hash-addressed ledger, explicit omissions, and checks against the original bytes.">
   <meta name="twitter:image" content="https://compactation.dev/og-image.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1020'/%3E%3Cpath d='M16 18h32M16 32h24M16 46h16' stroke='%236ee7b7' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
   <script type="application/ld+json">
@@ -23,7 +23,7 @@
     "@type": "SoftwareApplication",
     "name": "COMPACTATION.md",
     "applicationCategory": "DeveloperApplication",
-    "description": "An open-source standard for assisting agents in managing their compactation strategy with the model or models they are using.",
+    "description": "An open standard that helps coding agents save raw evidence before compacting context and check the original bytes before making claims.",
     "url": "https://compactation.dev",
     "codeRepository": "https://github.com/awdemos/compactation",
     "license": "https://github.com/awdemos/compactation/blob/main/LICENSE",
@@ -167,16 +167,16 @@
     <div id="top" class="wrap hero">
       <p class="eyebrow">Open-source standard · v0.0.2</p>
       <h1>Compact the context. Keep the evidence.</h1>
-      <p class="lede">An open-source standard for assisting agents in managing their compactation strategy with the model or models they are using. Capture raw evidence first, derive compact projections with declared losses, verify before use, and rehydrate exact bytes before writing any consequential claim.</p>
+      <p class="lede">When a coding agent summarizes its context, the exact details that prove a diagnosis are usually the first thing to go. COMPACTATION.md is an open standard for saving the raw evidence before compacting, keeping track of what was cut, and checking the original bytes before claiming a bug is fixed.</p>
       <div class="cta">
         <a class="btn btn-primary" href="https://github.com/awdemos/compactation/blob/main/COMPACTATION.md">Read the standard</a>
         <a class="btn btn-secondary" href="#tool">Try the reference tool</a>
       </div>
       <ul class="proof">
-        <li><strong>Content-addressed</strong><span>Record IDs are SHA-256 of exact bytes, never agent-chosen labels.</span></li>
-        <li><strong>Append-only</strong><span>The ledger keeps every earlier event as a prefix. No silent rewrites.</span></li>
-        <li><strong>Coverage balances</strong><span>Captured bytes equal projected bytes plus every declared omission.</span></li>
-        <li><strong>Verified rehydration</strong><span>Report claims cite restored records, or they are UNVERIFIED.</span></li>
+        <li><strong>IDs come from the bytes</strong><span>Every record is named by the SHA-256 of its contents, not a label the model makes up.</span></li>
+        <li><strong>Nothing gets overwritten</strong><span>The ledger only appends. Earlier events stay exactly as they were, with no silent edits.</span></li>
+        <li><strong>Every byte is accounted for</strong><span>What you captured equals what you kept plus what you explicitly cut. The math has to add up.</span></li>
+        <li><strong>Claims check the originals</strong><span>A claim only counts if it cites records pulled back from the ledger. Otherwise it is UNVERIFIED.</span></li>
       </ul>
       <div class="terminal" id="terminal">
         <div class="terminal-top">
@@ -190,18 +190,18 @@
 
     <section id="failure">
       <div class="wrap">
-        <p class="eyebrow">The failure we fixed</p>
-        <h2>A 37 percent saving with no way back</h2>
-        <p class="sub">On 2026-11-25 an agent compacted noisy logs mid-task. Estimated tokens fell by roughly 37 percent. The originals were discarded before the bug was fixed. When the full report came due, the compacted text could not stand in for the lines that proved the diagnosis.</p>
+        <p class="eyebrow">Why this exists</p>
+        <h2>We saved 37% of the context and lost the proof</h2>
+        <p class="sub">On 2026-11-25, an agent compacted a pile of noisy logs in the middle of a task. Token estimates dropped by about 37 percent. Then the original logs were discarded before the bug was fixed. When the final report came due, the summary couldn't back up the diagnosis with the actual log lines.</p>
         <div class="grid three">
-          <div class="card"><span class="tag">Step 1</span><h3>Compact</h3><p>Noisy logs became a shorter summary. The estimate looked good and the context pressure dropped.</p></div>
-          <div class="card"><span class="tag">Step 2</span><h3>Discard</h3><p>The source bytes were thrown away. The summary became the only remaining account of the run.</p></div>
-          <div class="card"><span class="tag">Step 3</span><h3>Reconstruct</h3><p>The report needed verbatim evidence. There was no record to restore and no citation to make.</p></div>
+          <div class="card"><span class="tag">Step 1</span><h3>Summarize</h3><p>The agent boiled noisy logs down into a short summary. Context pressure dropped and the token estimate looked great.</p></div>
+          <div class="card"><span class="tag">Step 2</span><h3>Throw away</h3><p>The original log bytes got deleted. From then on, the summary was the only account of what happened.</p></div>
+          <div class="card"><span class="tag">Step 3</span><h3>Reconstruct</h3><p>The report needed exact lines from the logs. There was nothing left to restore and nothing to cite.</p></div>
         </div>
         <div class="callout" style="margin-top:18px">
           <span class="num">~37%</span>
-          <h3>Expectation, not a measured result</h3>
-          <p>We expect agents using the standard to gain roughly 37 percent better-than-average session-management success. That figure comes from an initial trial with no control group. It is UNVALIDATED and needs more data. See the <a href="https://github.com/awdemos/compactation/blob/main/docs/VALIDATION.md">validation plan</a>.</p>
+          <h3>A rough expectation, not a measured result</h3>
+          <p>We expect agents following this standard to do about 37 percent better than average at managing long sessions. That number comes from an initial trial with no control group, so treat it as UNVALIDATED for now. See the <a href="https://github.com/awdemos/compactation/blob/main/docs/VALIDATION.md">validation plan</a> for the experiment we're designing to test it.</p>
         </div>
       </div>
     </section>
@@ -209,16 +209,16 @@
     <section id="rules">
       <div class="wrap">
         <p class="eyebrow">The contract</p>
-        <h2>Seven rules, stable across models</h2>
-        <p class="sub">A repo drops COMPACTATION.md at its root, alongside AGENTS.md or CLAUDE.md. Repos may add rules but cannot remove these seven.</p>
+        <h2>Seven rules that hold up on any model</h2>
+        <p class="sub">Drop COMPACTATION.md at the root of a repo, next to AGENTS.md or CLAUDE.md. A repo can add its own rules on top, but it can't drop these seven.</p>
         <div class="grid three">
-          <div class="card"><span class="tag">01</span><h3>Capture before compacting</h3><p>Store immutable, content-addressed bytes before deriving any compact view.</p></div>
-          <div class="card"><span class="tag">02</span><h3>Project, do not rewrite</h3><p>Active context is a cache. A projection has references, coverage, and declared losses.</p></div>
-          <div class="card"><span class="tag">03</span><h3>No silent loss</h3><p>Every omission names a policy, a reason, and the records it affects. The rest are retained.</p></div>
-          <div class="card"><span class="tag">04</span><h3>Rehydrate before deciding</h3><p>Fixes, gates, and reports cite restored records. A summary alone is UNVERIFIED.</p></div>
-          <div class="card"><span class="tag">05</span><h3>Verify before use</h3><p>Recompute hashes, resolve references, balance coverage. Invalidate on mismatch.</p></div>
-          <div class="card"><span class="tag">06</span><h3>Budget and exit</h3><p>Exit on green, an enforced budget, or a stall. Escalate a stall to the human.</p></div>
-          <div class="card"><span class="tag">07</span><h3>Report with provenance</h3><p>Show the ledger, the estimator, the omissions, and the validation status of every figure.</p></div>
+          <div class="card"><span class="tag">01</span><h3>Save it before you shrink it</h3><p>Store the raw bytes in an immutable, hash-addressed store before making any compact view of them.</p></div>
+          <div class="card"><span class="tag">02</span><h3>Project, don't rewrite</h3><p>What the model sees is just a working view. Each view points back to records and lists what it left out.</p></div>
+          <div class="card"><span class="tag">03</span><h3>No silent cuts</h3><p>Every omission names a policy, a reason, and the records it touches. Everything else stays put.</p></div>
+          <div class="card"><span class="tag">04</span><h3>Check originals before deciding</h3><p>Fixes, gates, and reports cite restored records. A summary on its own is UNVERIFIED.</p></div>
+          <div class="card"><span class="tag">05</span><h3>Verify before using</h3><p>Recompute the hashes, follow the references, and balance the byte counts. If anything doesn't match, throw the projection out.</p></div>
+          <div class="card"><span class="tag">06</span><h3>Budget and stop</h3><p>Stop when checks pass, an enforced budget runs out, or progress stalls. When it stalls, escalate to the human.</p></div>
+          <div class="card"><span class="tag">07</span><h3>Report where things came from</h3><p>Show the ledger, the token estimator, what you omitted, and whether each figure has actually been validated.</p></div>
         </div>
       </div>
     </section>
@@ -226,15 +226,15 @@
     <section>
       <div class="wrap">
         <p class="eyebrow">How it works</p>
-        <h2>An evidence chain you can check</h2>
-        <p class="sub">The operations contract is small enough to implement in an afternoon and strict enough to audit.</p>
+        <h2>An evidence chain you can follow yourself</h2>
+        <p class="sub">Small enough to implement in an afternoon, strict enough that someone else can audit every byte.</p>
         <div class="flow" aria-label="Operations flow">
           <span>capture</span><b aria-hidden="true">&#8594;</b><span>ledger</span><b aria-hidden="true">&#8594;</b><span>project</span><b aria-hidden="true">&#8594;</b><span>verify</span><b aria-hidden="true">&#8594;</b><span>retrieve</span><b aria-hidden="true">&#8594;</b><span>report</span>
         </div>
         <div class="equation">captured bytes = projected excerpt bytes + dedupe + bounds + redaction + decode + drop + integrity bytes</div>
         <div class="grid two" style="margin-top:20px">
-          <div class="card"><h3>Built for the models you use</h3><p>Each projection records the model family, estimator, and policy. Provider compaction is logged as context state, not treated as an evidence operation. After a model switch, projections are re-derived and references verified.</p></div>
-          <div class="card"><h3>Honest about what it cannot do</h3><p>Markdown does not enforce budgets, triggers, or kill switches. Those are runtime capabilities. If a mechanism is missing, the agent discloses it and reduces the autonomy it claims.</p></div>
+          <div class="card"><h3>Works with the models you already use</h3><p>Every projection records which model family, estimator, and policy produced it. Provider-side compaction gets logged as a context event, not treated as evidence. Switch models mid-task and the agent rebuilds its projections and re-checks the references.</p></div>
+          <div class="card"><h3>Honest about its limits</h3><p>A Markdown file can't enforce budgets, triggers, or kill switches. Those belong to the runtime. If the runtime can't enforce something, the agent has to say so and dial back how much autonomy it claims.</p></div>
         </div>
       </div>
     </section>
@@ -242,36 +242,36 @@
     <section id="tool">
       <div class="wrap">
         <p class="eyebrow">Reference implementation</p>
-        <h2>A ledger, not string surgery</h2>
-        <p class="sub">The dependency-free Python CLI implements every operation in the contract. It exists because letting agents manage their own memory by manipulating strings is not great either.</p>
+        <h2>A ledger instead of string surgery</h2>
+        <p class="sub">A dependency-free Python CLI that implements every operation in the contract. We built it because letting agents edit their own memory as plain strings doesn't end well either.</p>
         <pre>capture   python3 tools/compactation.py capture --file noisy.log --kind log
 project   python3 tools/compactation.py project --policy policy.json --out projection.json
 verify    python3 tools/compactation.py verify --projection projection.json
 retrieve  python3 tools/compactation.py retrieve --id &lt;record-id&gt; --out evidence.bin
 report    python3 tools/compactation.py report --projection projection.json --claims claims.json</pre>
         <table>
-          <thead><tr><th>Guarantee</th><th>Where it is enforced</th></tr></thead>
+          <thead><tr><th>What you get</th><th>How it works</th></tr></thead>
           <tbody>
-            <tr><td>Identical bytes make one record</td><td><code>sha256(bytes)</code> is the ID; capture is idempotent</td></tr>
-            <tr><td>Hash failure is an error</td><td><code>retrieve</code> and <code>verify</code> refuse tampered objects</td></tr>
-            <tr><td>Redaction never edits the source</td><td>Policy applies only inside the projection</td></tr>
-            <tr><td>Uncited claim is UNVERIFIED</td><td><code>report</code> validates each claim against the ledger</td></tr>
-            <tr><td>Secrets are not silently stored</td><td>Capture refuses common secret-like patterns without a reason</td></tr>
+            <tr><td>Identical bytes, one record</td><td>The ID is <code>sha256(bytes)</code>, so capturing the same file twice returns the same record</td></tr>
+            <tr><td>Tampering fails loudly</td><td><code>retrieve</code> and <code>verify</code> refuse objects whose hashes don't match</td></tr>
+            <tr><td>Redaction never touches the source</td><td>Policies only redact inside a projection; stored bytes stay intact</td></tr>
+            <tr><td>Uncited claims get flagged</td><td><code>report</code> checks each claim against the ledger and marks uncited ones UNVERIFIED</td></tr>
+            <tr><td>Obvious secrets get blocked</td><td>Capture refuses common secret patterns unless you explicitly give a reason</td></tr>
           </tbody>
         </table>
-        <p class="sub" style="margin-top:20px">52 unit tests and an end-to-end noisy-log demo ship with the tool. Token estimates use a named <code>utf8_bytes_over_4</code> heuristic; they are estimates, not tokenizer output.</p>
+        <p class="sub" style="margin-top:20px">The repo ships with 52 unit tests and a noisy-log demo you can run end to end. Token counts come from a named <code>utf8_bytes_over_4</code> heuristic: they're rough estimates, not real tokenizer output.</p>
       </div>
     </section>
 
     <section id="evidence">
       <div class="wrap">
         <p class="eyebrow">Evidence and governance</p>
-        <h2>Published like a standard, not a blog post</h2>
+        <h2>Maintained like a standard, not a blog post</h2>
         <div class="grid two">
-          <div class="card"><span class="tag">Traceability</span><h3>Every rule has a destination</h3><p>The traceability matrix maps each contract rule to a CLI command, a skill instruction, or an explicitly external runtime requirement. It also records the 37 percent expectation as unvalidated.</p></div>
-          <div class="card"><span class="tag">Releases</span><h3>Signed tags and checksums</h3><p>Every release is tagged and signed. Verify with <code>git tag -v v0.0.2</code>. SHA-256 checksums for tracked files are in the changelog, and an SPDX SBOM is published.</p></div>
-          <div class="card"><span class="tag">Review</span><h3>Independent challenges</h3><p>This repo holds itself to ADVERSARIAL_REVIEW.md: one lens at a time, evidence-backed findings, and a challenger that disputes weak ones.</p></div>
-          <div class="card"><span class="tag">Contribution</span><h3>Issues first, verified commits</h3><p>Policy requires every PR to link an accepted issue, every commit on main to be signed, and every merge to have NCO signoff from a reviewer who did not author the change. This solo-authored repository has not yet had an independent signoff; the limitation is recorded in the repo.</p></div>
+          <div class="card"><span class="tag">Traceability</span><h3>Every rule points somewhere real</h3><p>The traceability matrix maps each rule to a CLI command, a skill instruction, or an explicit runtime requirement outside this repo. It also records the 37 percent expectation as unvalidated.</p></div>
+          <div class="card"><span class="tag">Releases</span><h3>Signed tags and checksums</h3><p>Every release is tagged and signed, so you can check it with <code>git tag -v v0.0.2</code>. SHA-256 checksums for tracked files go in the changelog, and each release publishes an SPDX SBOM.</p></div>
+          <div class="card"><span class="tag">Review</span><h3>Deliberately argued against</h3><p>This repo reviews itself using ADVERSARIAL_REVIEW.md: one angle at a time, evidence for every finding, and a challenger whose job is to push back on weak ones.</p></div>
+          <div class="card"><span class="tag">Contribution</span><h3>Issues first, signed commits</h3><p>Every PR has to link an accepted issue, commits on main must be signed, and merges need NCO signoff from a reviewer who didn't write the change. So far this has been a solo project, so no independent signoff has happened yet; the repo states that openly.</p></div>
         </div>
       </div>
     </section>
@@ -280,11 +280,11 @@ report    python3 tools/compactation.py report --projection projection.json --cl
       <div class="wrap">
         <p class="eyebrow">FAQ</p>
         <h2>Common questions</h2>
-        <details><summary>Is this the same as my runtime's automatic compaction?</summary><p>No. Provider compaction is an external context-window event. This standard governs the agent's own evidence lifecycle: what is captured, how a projection is derived, and what must be rehydrated before a claim is made. The two can interact, but they are not the same operation.</p></details>
-        <details><summary>Does it really give 37 percent better session success?</summary><p>That is an expectation from an initial trial, not a measured result. There was no control group. The claim is marked UNVALIDATED everywhere it appears, and the validation plan defines the experiment that would settle it.</p></details>
-        <details><summary>Why not just let the agent rewrite its notes?</summary><p>Because a rewritten note is a hypothesis about the evidence, not the evidence. It cannot prove what it omitted, cannot be checked against the original, and cannot be trusted after a model switch. The standard keeps the original and makes the derived view auditable.</p></details>
-        <details><summary>Do I need the Python tool to follow the standard?</summary><p>No. The skill instructs the agent directly. Without the tool, storage and hashing are session-only and must be disclosed. The tool supplies durable, deterministic operations; it does not supply enforced budgets or triggers.</p></details>
-        <details><summary>What about secrets in logs?</summary><p>The CLI refuses capture when it detects common secret-like patterns unless an explicit reason is given, and default redaction replaces synthetic tokens inside projections. Stored bytes are never rewritten by a policy. Real credentials do not belong in public fixtures or issues.</p></details>
+        <details><summary>Is this the same as my runtime's automatic compaction?</summary><p>No. Provider compaction is something your runtime or model provider does to the context window. COMPACTATION.md governs what the agent itself keeps as evidence: what gets saved, how a smaller view is built, and what has to be pulled back before making a claim. They can interact, but they aren't the same thing.</p></details>
+        <details><summary>Does it really give 37 percent better session success?</summary><p>We don't know yet. That's our expectation from an initial trial with no control group, not a measured result. It's marked UNVALIDATED everywhere it appears, and the validation plan lays out the experiment that would settle it.</p></details>
+        <details><summary>Why not just let the agent rewrite its notes?</summary><p>A rewritten note is the model's hypothesis about the evidence. Once you delete the original, you can't check what it got wrong or what it dropped, and you can't be sure it holds up after switching models. Keeping the original lets you check the summary instead of taking its word for it.</p></details>
+        <details><summary>Do I need the Python tool to follow the standard?</summary><p>No. The skill instructs the agent directly. Without the tool, storage and hashing only last for the session and the agent has to disclose that. The tool gives you durable, deterministic operations, but it still can't enforce budgets or triggers on its own.</p></details>
+        <details><summary>What about secrets in logs?</summary><p>The CLI refuses to capture common secret-looking patterns unless you give an explicit reason, and default redaction replaces synthetic tokens inside projections. Stored bytes are never rewritten by a policy. Even so, keep real credentials out of public fixtures and GitHub issues.</p></details>
       </div>
     </section>
   </main>
@@ -304,9 +304,9 @@ report    python3 tools/compactation.py report --projection projection.json --cl
       const text = command.textContent.trim();
       try {
         await navigator.clipboard.writeText(text);
-        status.textContent = 'Copied. Replace the tag only when upgrading deliberately.';
+        status.textContent = 'Copied. Only change the version tag when you mean to upgrade.';
       } catch (error) {
-        status.textContent = 'Copy failed. Select the command and copy manually.';
+        status.textContent = "Couldn't copy automatically. Select the command and copy it yourself.";
       }
     });
   </script>
