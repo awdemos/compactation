@@ -1049,5 +1049,100 @@ class CompactationTests(unittest.TestCase):
         self.assertIn("default-policy.json", skill)
 
 
+
+    def test_report_masks_matches_before_slicing_default_boundary(self) -> None:
+        data = b"x" * 8182 + b"token=" + b"A" * 20 + b"\n"
+        rid = self._record(data)
+        policy_path = self._v1_policy_path(
+            redact=[{"pattern": "token=[A-Za-z0-9]{20}", "replacement": "[R]"}],
+            max_chars_per_record=10000,
+        )
+        projection, code = self._project_v1(policy_path)
+        self.assertEqual(code, 0)
+        ppath = self.root / "proj.json"
+        ppath.write_text(json.dumps(projection))
+        cpath = self.root / "claims.json"
+        cpath.write_text(json.dumps([{"claim": "config token present", "record_ids": [rid]}]))
+        result = self.run_cli("report", "--projection", str(ppath), "--claims", str(cpath))
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertNotIn(b"token=AAAA", result.stdout)
+        self.assertNotIn(b"AAAAAAAA", result.stdout)
+        self.assertIn(b"[REDACTED]", result.stdout)
+        self.assertIn(b"display redacted by policy", result.stdout)
+
+    def test_report_byte_ranges_mid_token_masked(self) -> None:
+        data = b"x" * 8182 + b"token=" + b"A" * 20 + b"y" * 100 + b"\n"
+        rid = self._record(data)
+        policy_path = self._v1_policy_path(
+            redact=[{"pattern": "token=[A-Za-z0-9]{20}", "replacement": "[R]"}],
+        )
+        projection, _ = self._project_v1(policy_path)
+        ppath = self.root / "proj.json"
+        ppath.write_text(json.dumps(projection))
+        cpath = self.root / "claims.json"
+        cpath.write_text(json.dumps([
+            {"claim": "mid token range", "record_ids": [rid], "byte_ranges": {rid: [8185, 8200]}},
+            {"claim": "clean range", "record_ids": [rid], "byte_ranges": {rid: [0, 20]}},
+        ]))
+        result = self.run_cli("report", "--projection", str(ppath), "--claims", str(cpath))
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertNotIn(b"AAAA", result.stdout)
+        self.assertIn(b"[REDACTED]", result.stdout)
+        self.assertIn(b"x" * 20, result.stdout)
+        self.assertEqual(result.stdout.count(b"display redacted by policy"), 1)
+
+    def test_capture_cross_field_metadata_secret_redacted_on_allow(self) -> None:
+        val = "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+        first = self.run_cli(
+            "capture", "--file", "-", "--note", "secret_key=", "--reason", val,
+            "--allow-secrets", data=b"cross field body one",
+        )
+        self.assertEqual(first.returncode, 0, first.stderr.decode())
+        e1 = self.store.events()[-1]
+        self.assertEqual(e1["note"], compactation.REDACTED_METADATA)
+        self.assertEqual(e1["allow_reason"], compactation.REDACTED_METADATA)
+        self.assertTrue(e1["metadata_secret_flags"])
+
+        second = self.run_cli(
+            "capture", "--file", "-", "--kind", "secret_key=", "--model", val,
+            "--allow-secrets", "--reason", "clean operator reason", data=b"cross field body two",
+        )
+        self.assertEqual(second.returncode, 0, second.stderr.decode())
+        e2 = self.store.events()[-1]
+        self.assertEqual(e2["kind"], compactation.REDACTED_METADATA)
+        self.assertEqual(e2["model"], compactation.REDACTED_METADATA)
+        self.assertEqual(e2["allow_reason"], "clean operator reason")
+        self.assertNotIn(val, self.store.ledger.read_text())
+
+    def test_ledger_rejects_non_string_kind_structurally(self) -> None:
+        rid = self._record(b"kind check\n")
+        self.store.append({"id": rid, "hash": rid, "bytes": 11, "kind": ["list"]})
+        result = self.run_cli("project", "--policy", str(self._v1_policy_path()))
+        self.assertEqual(result.returncode, compactation.EXIT_INTEGRITY)
+        self.assertIn(b"non-string kind", result.stderr)
+        self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_context_events_have_unique_ids_rapid_calls(self) -> None:
+        ids = set()
+        for _ in range(6):
+            result = self.run_cli("context", "--event", "provider_compaction", "--model", "m1", "--note", "same")
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            ids.add(json.loads(result.stdout)["id"])
+        self.assertEqual(len(ids), 6)
+        ledger_ids = [e["id"] for e in self.store.events()]
+        self.assertEqual(len(ledger_ids), 6)
+        self.assertEqual(len(set(ledger_ids)), 6)
+
+    def test_policy_requires_string_redact_fields_and_keep_ids(self) -> None:
+        for bad_rule in ({"pattern": 123, "replacement": "x"}, {"pattern": "x", "replacement": ["x"]}):
+            with self.subTest(rule=bad_rule):
+                with self.assertRaises(compactation.CompactationError):
+                    compactation.validate_policy({
+                        "schema": "compactation/policy/0.1.0", "redact": [bad_rule]
+                    })
+        with self.assertRaises(compactation.CompactationError):
+            compactation.validate_policy({"schema": "compactation/policy/0.1.0", "keep_ids": [123]})
+
+
 if __name__ == "__main__":
     unittest.main()
