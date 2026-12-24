@@ -13,7 +13,7 @@ original derivation.
 - Add Hermes skill metadata (`version`, `author`, `license`, `platforms`, `metadata.hermes` with `upstream` repo/path pointer) to `skills/compactation/SKILL.md`, matching the canonical shape in awdemos/loopsandgraphs. (Docs/metadata-only; no protocol or policy change.)
 
 - Add root `AGENTS.md` with repository invariants, sync rules, reviewer commands, governance, and the signed-tag-before-deploy release gate order.
-- Add a copy-paste adopter `AGENTS.md` snippet to `README.md` so harnesses that only auto-load `AGENTS.md`/`CLAUDE.md` pick up `COMPACTATION.md` in adopting repos. (Docs-only; `v0.1.0` release checksums and SBOM still describe tag `v0.1.0`.)
+- Add a copy-paste adopter `AGENTS.md` snippet to `README.md` so harnesses that only auto-load `AGENTS.md`/`ASSISTANT.md` pick up `COMPACTATION.md` in adopting repos. (Docs-only; `v0.1.0` release checksums and SBOM still describe tag `v0.1.0`.)
 
 ## [v0.1.0] - 2026-12-24
 

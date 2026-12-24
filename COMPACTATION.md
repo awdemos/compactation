@@ -12,7 +12,7 @@ Version 0.1.0 · Canonical source: https://github.com/awdemos/compactation
 
 This is an open-source standard for assisting agents in managing their
 compactation strategy with the model(s) they are using. It is a repo-declared
-contract, in the spirit of `AGENTS.md` / `CLAUDE.md`, between a repository and
+contract, in the spirit of `AGENTS.md` / `ASSISTANT.md`, between a repository and
 any coding agent (AI or human) that works on it.
 
 It governs one thing: the lifecycle of evidence when context is limited, and
@@ -29,7 +29,7 @@ evidence. A compact view or model-written summary is a derived artifact with
 references, coverage, and declared losses, never a replacement for the bytes it
 came from and never primary proof on its own.
 
-Drop this file in a repository root (alongside `AGENTS.md` / `CLAUDE.md`).
+Drop this file in a repository root (alongside `AGENTS.md` / `ASSISTANT.md`).
 Agents that support the convention pick it up automatically. Modify only the
 `## Repo-specific rules` section for your project. The protocol, operations,
 and model-strategy rules below are the portable standard and must not be

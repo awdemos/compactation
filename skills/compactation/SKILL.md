@@ -266,7 +266,7 @@ Validation status: unvalidated (see docs/VALIDATION.md)
 - Running `retrieve` on a multi-megabyte record without `--start-byte` /
   `--end-byte` and refilling context with noise.
 - Rehydrating an ID and quoting it without reading whether it supports the claim.
-- Passing `--model claude-...` or any literal model from an example instead of
+- Passing `--model assistant-model-...` or any literal model from an example instead of
   the model you actually run on.
 - Treating `Status: budget` as corruption (it is a declared budget fit) or
   `Status: green` as proof that the projection contains every byte.
