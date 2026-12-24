@@ -86,6 +86,7 @@ Project process and design:
 - [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) - how the site is published
 - [ADVERSARIAL_REVIEW.md](./ADVERSARIAL_REVIEW.md) - review standard applied to changes here
 - [CONTRIBUTING.md](./CONTRIBUTING.md) - governance (issues first, signed commits, NCO signoff)
+- [AGENTS.md](./AGENTS.md) - repo guide and invariants for coding agents working on this repo
 - [CHANGELOG.md](./CHANGELOG.md) - version history and SHA-256 checksums
 - [SECURITY.md](./SECURITY.md) - security and secret-handling policy
 - [sbom.spdx.json](./sbom.spdx.json) - SPDX SBOM for the release
@@ -101,6 +102,31 @@ Place `COMPACTATION.md` at the repository root, next to `AGENTS.md` or
 and fill that section with checkable rules derived from your own repo. The
 quickstart pins to the signed `v0.1.0` tag; verify it with `git tag -v v0.1.0`.
 Use the tag URL, not `main`, because branch content can move.
+
+### Point your harness at it with AGENTS.md
+
+Most harnesses auto-read `AGENTS.md` or `CLAUDE.md`, not `COMPACTATION.md` by
+filename. Installing the skill covers skill-capable harnesses; for any other
+harness (or to make the repo rule explicit), add this block to your repo's
+`AGENTS.md` (and to `CLAUDE.md` or your tool's rules file if it uses one):
+
+```markdown
+## Evidence and context strategy
+
+Follow `COMPACTATION.md` in this repository before compacting or summarizing
+context, before a model switch, and before writing a report or claiming a bug
+fix that depends on earlier tool output.
+
+- Capture raw tool output or logs to the content-addressed store before dropping
+  them from context. Keep `.compactation/` out of git.
+- Project with a policy sized to the active model's context budget, then run
+  `verify` with `--expect-model` before relying on the projection.
+- Rehydrate primary records (or exact byte ranges) from the store and read them
+  before fixes, gates, and reports. Summaries and derived notes never count as
+  primary proof; mark claims without primary evidence UNVERIFIED.
+- Never present the ~37 percent session-management expectation as measured: it
+  is UNVALIDATED.
+```
 
 ## Install the skill
 
