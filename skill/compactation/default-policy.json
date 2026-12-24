@@ -1,0 +1,14 @@
+{
+  "schema": "compactation/policy/0.1.0",
+  "name": "default-evidence-strategy",
+  "keep_ids": [],
+  "drop_kinds": ["metric"],
+  "priority_kinds": ["error", "test", "diff", "decision", "log"],
+  "recent_first": true,
+  "bounds_strategy": "tail",
+  "context_fraction": 0.25,
+  "bytes_per_token": 4,
+  "redact": [],
+  "dedupe": true,
+  "max_chars_per_record": 4000
+}

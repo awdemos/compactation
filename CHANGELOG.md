@@ -1,13 +1,62 @@
 # Changelog
 
-Semantic versioning: the seven rules, the operations contract, and the
-model-strategy rules in `COMPACTATION.md` are the stable API. Examples,
-wording, the reference tool internals, and the site may tighten in patch
-releases.
+Semantic versioning (pre-1.0): the seven rule names and operations are the
+core contract. Operations or policy semantics that change behavior bump
+the minor version (for example v0.0.x to v0.1.0), while patch releases
+keep those contracts compatible. Legacy policy schemas keep their
+original derivation.
 
 ## [Unreleased]
 
 - No unreleased changes.
+
+## [v0.1.0] - 2026-12-24
+
+- Make projections real compactation strategies: token budgets derived from `context_budget` and `context_fraction` (or `max_tokens_total`), priority and recency ordering, tail-biased bounds with honest byte spans, pinned `keep_ids` semantics, and a disjoint three-set `id_accounting` partition.
+- Fix `report` provenance and safety: verify-first refusal on all failed checks, store-wide citations so records omitted from a projection stay citable, derived summaries and context-state events cannot back a claim alone, `byte_ranges` support, and policy redaction applied to displayed evidence.
+- Add bounded `retrieve` byte ranges, the `context` command for context-state ledger events, `--expect-model` and `model_declared` checks on `verify` and `report`, and per-field metadata redaction that preserves a clean allow reason.
+- Overhaul `SKILL.md` and `default-protocol.md` around the compactation loop, bundle `compactation.py` and `default-policy.json` inside the skill with parity tests, and unify the canonical output block across all three documents.
+- Bump to v0.1.0 because operations and policy behavior changed (legacy `0.0.1`/`0.0.2` policy projections still re-derive and verify), and align all license labels and notices with `MITNCOAI-1.0` (`LicenseRef-MITNCOAI-1.0`). Closes #1.
+
+Verification (`sha256sum`):
+
+```
+72a0e0173e015efa11b48ab2411510c207b3b903ac80f724a2c36001e22fcbfb  .gitignore
+4aa6c46c6708696cbf331b2c29a0e8a6ebb6592d4ac692ca5dd5f6daca83ef48  ADVERSARIAL_REVIEW.md
+0c0c1fea59d35af4c9c66675c24ded3e1ef0ebca48af8ac7c67dc7b138948c72  COMPACTATION.md
+44f8473a1878a8f3a1181d7834de1c503d99b1950fdfe8335c9870f7df77797b  CONTRIBUTING.md
+aabc20ad7490ae8efb6abc0897f39e0fee8a6a866adcdb1dab813b4ee2420c55  LICENSE
+1d5c452e758a2a59d76f85fdc6f746b2a1fa2c390557a1162eb7380a6483b5fd  README.md
+8f4f667ad2b227f03fb572f837ca074b40cafef41542441da0426b991e8ed6dd  SECURITY.md
+8782f4d465643d56e35cc1ae5448c24714a160329e8282993889ad96936070d2  deploy.sh
+821a50bd90654d7f66da1493c154c0374328e7d9899307a161844598bd7cacdc  docs/BOUNDEDNESS-PROOF.md
+cbac37307f9789cbc7242bfbb5bc2569bbea3493aca0b070fb87597e32a46351  docs/DEPLOYMENT.md
+ea3a0ea0004b9c5754a2db69d59585aecc2fba8487f806ca39f09a8b72e28277  docs/DESIGN.md
+5ac0fc6cf4ba83cd631d5b17084f2cbb4695753c900774b7d5f15ed547485456  docs/TRACEABILITY.md
+7665e510265dd3fb46df883a7a0c884eb208d2c46fd8fe1b2844d84d439d0ee0  docs/VALIDATION.md
+bf713180894ddc541d12d28cbc437ffd805513c4b424c25473f5284336f367f9  examples/demo.py
+9f3617cd4800d93cb90e5c2e5e180df9251d2490f4ebc451c0c8085733f51ac7  examples/noisy-log-policy.json
+e174fc76a012325b83181c05c8a39c8ab7b142af094c09b9686bf8b6828d6dc6  index.html
+3fd985836b78bd045afa3529d9becb90124ddef08a74b040709b4e50c8579d39  og-image.png
+0a6489e88fb8d9a47b6879ee1af29bc0f471a506fd0153a2e2a8cfad1819621a  package-lock.json
+ddc8f01ef7fb2cfdd6840053e18402e1e8975b12fe6c551311e8be3816214c23  package.json
+e174fc76a012325b83181c05c8a39c8ab7b142af094c09b9686bf8b6828d6dc6  public/index.html
+3fd985836b78bd045afa3529d9becb90124ddef08a74b040709b4e50c8579d39  public/og-image.png
+f8c5074c4d99e323d21efcc7a2a688de63789cb9f2fca62e02accdbf767f4cb1  skill/compactation/SKILL.md
+37b8dbffa805157fff1e2d8e50de07461d3d9c91d6bd574976b71d9251ec101b  skill/compactation/compactation.py
+6d79bd7726c14ef28713c785648cb88384d0a026d5ec3ecfd3dffcc9b78d863d  skill/compactation/default-policy.json
+3c3a24a4a99264cf692e4577fd665c44fe79cc3e827698455e8a5ddaa5a583b4  skill/compactation/default-protocol.md
+470275f7163e22fb6095d46faf33de9767c66898e5d57becb79b2c2224c41d94  tests/test_compactation.py
+37b8dbffa805157fff1e2d8e50de07461d3d9c91d6bd574976b71d9251ec101b  tools/compactation.py
+8e5555d88714ddfef5fa0cf2ce6500648cfe355cf44d8ec6af57c1729e49d788  tools/make_og_image.py
+d0defb7aec58979e62e1f44cf0d75641d8ff7a4d9cb12d2a7761ea9879563e8e  tools/make_release_metadata.py
+e9fc30fdf81ed0837fb8c619462fa9eb6c11472c2019cb34d4bb54188bb7e073  wrangler.toml
+```
+
+Verify the release with `git tag -v v0.1.0`; the signed tag covers
+every tracked release file, including this changelog.
+
+[v0.1.0]: https://github.com/awdemos/compactation/releases/tag/v0.1.0
 
 ## [v0.0.2] - 2026-11-26
 
