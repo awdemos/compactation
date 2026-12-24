@@ -32,12 +32,12 @@ not claim endorsement by any research paper or industry body.
 | R8 | Budget and exit | `context_fraction` / `max_tokens_total` budget bytes and `max_chars_per_record` produce `exit_reason=budget` on `bounds`/`total_bounds` cuts; unresolved or unbalanced checks give `stall`; runtime budget enforcement external | Mixed: enforcement requires runtime |
 | R9 | Report with provenance | `report` verify-first refusal, store-wide primary citations, `byte_ranges` display slices, policy-redacted display, UNVERIFIED labels and exit code 2 | Implementation |
 | R10 | Model strategy | Model recorded and required non-`unspecified` by `verify`; `--expect-model` on `verify`/`report`; `context` logs context-state events; re-project on switch in skill | Mixed: model label from caller, mismatch check implemented |
-| R11 | Secret hygiene | `detect_secrets()` refuses capture without reason; redaction policy never mutates stored bytes; `report` display applies policy `redact` rules | Implementation |
+| R11 | Secret hygiene | `detect_secrets()` refuses capture without reason; redaction policy never mutates stored bytes; `report` display masks `redact` matches found on full record before byte slicing | Implementation |
 | R12 | Atomic durable writes | `atomic_write()` with fsync and os.replace | Implementation |
 | R13 | Triggers, enforced budgets, kill switch, isolated verifier contexts | Not provided by Markdown or the CLI; `context_budget` and `budget_enforced` are advisory fields | Runtime requirement |
 | R14 | Store immutability from external writers | `guard_output_path()` refuses `--out` targets inside the store for `project`, `retrieve` (including slices), and `report` | Implementation |
 | R15 | Byte-accurate spans and bounded redaction | Processed-text byte `span` offsets (`start`, `end`, `total`); conservative regex subset in `safe_redact_pattern()` and non-expanding replacements | Implementation |
-| R16 | Secret hygiene in metadata | `cmd_capture()` and `cmd_context()` scan metadata; capture redacts only the fields that trip patterns so clean `allow_reason` survives | Implementation |
+| R16 | Secret hygiene in metadata | `cmd_capture()` and `cmd_context()` scan metadata; capture redacts all fields overlapping joined-metadata match spans (including cross-field matches) so clean fields outside a match survive | Implementation |
 | R17 | Verify before reporting | `cmd_report()` re-runs full projection verification (including model checks) and refuses any failed check before writing | Implementation |
 | R18 | Derived vs primary evidence | `capture --derived` and `DERIVED_KINDS` tagging; `report` requires >=1 primary record per supported claim; `context` events never count as evidence | Implementation plus project rule |
 | R19 | Budget- and priority-aware projection strategy | `priority_kinds`, `recent_first`, `bounds_strategy` (`tail`/`head`), `context_fraction` / `max_tokens_total`, `bytes_per_token` estimator; pinned `keep_ids` semantics | Implementation |
@@ -159,3 +159,44 @@ was required.
 | C-MISSED-02 (deploy tag gate) | ACCEPT LOW | Fixed alongside f-quickstart-404. |
 
 An independent re-review of this fix batch is required before publication.
+
+## Adversarial review reconciliation (fourth loop, v0.1.0)
+
+The fourth loop reviewed the v0.1.0 strategy and skill overhaul across freeze
+commit `dce1ea5` and fix commits. M was the main Kimi Code agent. Both R and C
+ran as tool-using read-only review loops on `local/mac` (ThinkingCap-Qwen4-35B)
+via direct HTTP; R and C were distinct instances on the same model family, so
+the different-family independence preference was not met and that limitation
+is recorded here. Spark vLLM was unavailable during an intentional SFT window.
+
+Inner loop on `dce1ea5`:
+
+| Finding | Severity / C verdict | Disposition |
+|---------|----------------------|-------------|
+| f1 (`report` sliced bytes before `redact` regexes, leaking mid-token fragments across default 8192 or custom `byte_ranges` boundaries) | MEDIUM; C ACCEPT (reproduced both vectors, confidence 0.95) | Fixed: `_masked_record_bytes()` finds `redact` spans on the full decoded record first; report slices replace every overlapping span with `[REDACTED]`. Regression tests added. |
+| f2 (metadata `metadata_flags` computed on joined fields, per-field redaction missed cross-field matches; with `--allow-secrets` secret stored verbatim in metadata) | MEDIUM; C MODIFY (`DISAGREE_EVIDENCE` corrected trigger to adjacent fields such as `note`+`reason` or `kind`+`model`; R accepted) | Fixed: `redact_joined_metadata()` computes char match spans on joined metadata and redacts every field overlapping a match span (or matching individually); fields outside match spans like a clean `reason` stay intact. Regression tests added. |
+| f3 (`Store.events()` did not validate `kind` type; list `kind` caused unhashable TypeError caught at outer handlers) | LOW; C ACCEPT | Fixed: `Store.events()` rejects non-string `kind` with structured `EXIT_INTEGRITY`. Test added. |
+| f4 (two identical `context` calls in same second shared an event `id`; C `DISAGREE_EVIDENCE` refuted `before_bytes` double-count sub-claim, R accepted) | LOW; C MODIFY | Fixed: `cmd_context` mixes ledger sequence number `seq` into hashed id payload. Test added. |
+| Policy input hygiene (`redact` `pattern`/`replacement` silently `str()`-coerced non-strings; `keep_ids` coerced via `str()`) | LOW hardening note from C audit | Fixed: require string `pattern`, `replacement`, and `keep_ids` items. Tests added. |
+
+C resolved R's UNVERIFIED items: `guard_output_path` symlink handling and
+`retrieve` edge cases clean (hardlink aliasing noted as unexploitable-in-scope
+hardening only); `MIN_PARTIAL_BUDGET_BYTES` boundary clean; `context_budget`
+huge ints bounded downstream; skill exit-code and B1 ledger-only spot-checks
+consistent (BOUNDEDNESS-PROOF full lemma audit recorded as partial spot-check,
+not claimed exhaustive). No CRITICAL or HIGH findings and no unresolved
+`DISAGREE_CONCERN` remained, so NCO escalation was not required.
+
+Fix-diff re-review on `87a3db7` (reviewer instance on `local/mac`): reviewer
+runtime-verified f2 (including non-ASCII notes and empty skipped fields),
+code-verified f1, f3, and f4, ran 75/75 unit tests, demo, dry-run, and 30/30
+checksum matches, and reported no new defects introduced by the diff. Because
+its script harness hit budget before executing f1/f3/f4 end to end, M ran the
+differential CLI check against pre-fix `dce1ea5` and fixed code: pre-fix leaked
+the f1 fragment and f2 value (`True`/`True`), produced 2 distinct IDs in 5
+context calls, and raised the unhashable `kind` TypeError; fixed code produced
+`False`/`False` leaks, 5 distinct IDs in 5 calls, and a clean non-string `kind`
+integrity error. Reviewer note `fix-f1` (bare non-pattern string in `--reason`
+under explicit `--allow-secrets` is not redacted) is rejected as a defect:
+secret detection is documented heuristic and `allow_reason` is the audit note
+for `--allow-secrets`; fields overlapping a pattern match are redacted.
