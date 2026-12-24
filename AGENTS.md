@@ -24,6 +24,7 @@ adopter `AGENTS.md` snippet from `README.md`.
 - `skills/compactation/compactation.py`: bundled CLI copy (must equal `tools/compactation.py` byte for byte).
 - `skills/compactation/default-policy.json`: bundled `compactation/policy/0.1.0` policy.
 - `skills/compactation/default-protocol.md`: fallback protocol when an adopting repo has no `COMPACTATION.md`.
+- `skills/compactation/references/operations.md`: full command walkthrough, policy schema table, and examples for the skill workflow. Loaded on demand via skill_view, not auto-loaded; keep its content consistent with `SKILL.md` and the CLI's actual flags.
 - `index.html` and `public/index.html`: static landing page and deployed copy. Keep byte-identical.
 - `tests/test_compactation.py`: unittest suite (also asserts the parity and template sync rules above).
 - `tools/make_release_metadata.py`: generates `CHANGELOG.md` checksum block and `sbom.spdx.json` for a release.

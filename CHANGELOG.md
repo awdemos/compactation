@@ -8,6 +8,7 @@ original derivation.
 
 ## [Unreleased]
 
+- Move the compactation workflow command walkthrough, policy schema table, pressure tiers, and claims examples from `skills/compactation/SKILL.md` into `skills/compactation/references/operations.md`, leaving a condensed controller in the auto-loaded `SKILL.md` (~1.8K tokens less in every agent prompt). Content preserved verbatim in the reference; on-demand via skill_view. `SKILL.md` keeps the binding Protocol, output format block, and exit_reason semantics. (Docs-only; no protocol or policy change.)
 - Rename `skill/` to `skills/` so the installable skill follows the canonical Hermes/skills.sh path convention (`skills/<name>/`), matching the sibling awdemos standard repos. Live references updated in `AGENTS.md`, `README.md`, `COMPACTATION.md`, `docs/`, and `tests/`; the released `v0.1.0` checksum block and `sbom.spdx.json` still describe tag `v0.1.0` and keep their historical paths. Install identifier becomes `awdemos/compactation/skills/compactation`.
 - Add Hermes skill metadata (`version`, `author`, `license`, `platforms`, `metadata.hermes` with `upstream` repo/path pointer) to `skills/compactation/SKILL.md`, matching the canonical shape in awdemos/loopsandgraphs. (Docs/metadata-only; no protocol or policy change.)
 
