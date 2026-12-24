@@ -212,10 +212,11 @@ claim. Read the retrieved bytes and check they actually support the statement.
   and refuses to render if verification fails. It hash-verifies every cited
   object and marks a claim `UNVERIFIED` if it cites no primary record (including
   claims that cite only summaries or context-state events).
-- In the report's `Rehydrated evidence excerpts` section, text is sliced from
-  hash-verified bytes and then run through the projection policy's `redact`
-  rules, so secrets redacted in the projection are not leaked into the report.
-  Each block states its byte range and whether display redaction was applied.
+- In the report's `Rehydrated evidence excerpts` section, `redact` matches are
+  found on the full decoded record first, and each cited byte range is rendered
+  with every overlapping match replaced by `[REDACTED]`. Slicing a range that
+  cuts through a secret therefore cannot leak an unmatched fragment. Each block
+  states its source byte range and whether display redaction was applied.
   These are labeled excerpts, never a claim of unredacted raw output. If display
   was redacted and you need to confirm a detail, read the stored bytes locally
   via `retrieve` rather than quoting them into public output.

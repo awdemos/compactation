@@ -129,9 +129,11 @@ context is still fully citable once rehydrated. Claims that cite only derived
 records (summaries, notes flagged `--derived`, or kinds `summary`,
 `context_state`, `projection`) or context-state ledger events are labeled
 UNVERIFIED, as are uncited claims or invalid `byte_ranges`. `report` refuses to
-write any report when projection verification fails, and otherwise shows cited
-byte ranges after applying the policy's `redact` rules so report files do not
-reintroduce secrets removed from projections.
+write any report when projection verification fails, and otherwise renders
+cited byte ranges after finding policy `redact` matches on the full record and
+replacing overlapping match spans with `[REDACTED]`. Because matching precedes
+slicing, a byte range or default 8192-byte boundary cutting mid-secret cannot
+leak an unmatched fragment.
 
 ## 4. The seven rules and why they exist
 
