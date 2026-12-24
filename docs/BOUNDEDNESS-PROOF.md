@@ -4,7 +4,7 @@ Version 0.1.0 · Canonical source: https://github.com/awdemos/compactation
 · Site: https://compactation.dev · License: MITNCOAI-1.0 (LicenseRef-MITNCOAI-1.0)
 
 This document proves a necessity claim about
-`skill/compactation/SKILL.md`: to satisfy its own proof obligations, the skill
+`skills/compactation/SKILL.md`: to satisfy its own proof obligations, the skill
 must be bounded in three ways. It is a design proof, not an experiment. It does
 not validate the roughly 37 percent session-management expectation; that figure
 remains UNVALIDATED in `docs/VALIDATION.md`.
