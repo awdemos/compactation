@@ -19,11 +19,11 @@ Pages-style static hosting pattern used by the sibling projects.
 ## Deploy
 
 Before deploying copy that advertises a release, push the signed tag for that
-release and confirm it verifies. For v0.0.2:
+release and confirm it verifies. For v0.1.0:
 
 ```sh
-git tag -v v0.0.2
-git push origin v0.0.2
+git tag -v v0.1.0
+git push origin v0.1.0
 ```
 
 If either command fails, stop. Deploying first would publish a quickstart URL

@@ -27,7 +27,7 @@
     "url": "https://compactation.dev",
     "codeRepository": "https://github.com/awdemos/compactation",
     "license": "https://github.com/awdemos/compactation/blob/main/LICENSE",
-    "softwareVersion": "0.0.2",
+    "softwareVersion": "0.1.0",
     "author": { "@type": "Person", "name": "Andrew White" },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
@@ -165,25 +165,25 @@
 
   <main id="main">
     <div id="top" class="wrap hero">
-      <p class="eyebrow">Open-source standard · v0.0.2</p>
+      <p class="eyebrow">Open-source standard · v0.1.0</p>
       <h1>Compact the context. Keep the evidence.</h1>
-      <p class="lede">When a coding agent summarizes its context, the exact details that prove a diagnosis are usually the first thing to go. COMPACTATION.md is an open standard for saving the raw evidence before compacting, keeping track of what was cut, and checking the original bytes before claiming a bug is fixed.</p>
+      <p class="lede">When a coding agent summarizes its context, the exact lines that prove a diagnosis are usually the first thing to go. COMPACTATION.md is an open standard and skill for saving raw output on disk first, fitting the working view to your model's context budget, and pulling exact bytes back before claiming a bug is fixed.</p>
       <div class="cta">
         <a class="btn btn-primary" href="https://github.com/awdemos/compactation/blob/main/COMPACTATION.md">Read the standard</a>
         <a class="btn btn-secondary" href="#tool">Try the reference tool</a>
       </div>
       <ul class="proof">
         <li><strong>IDs come from the bytes</strong><span>Every record is named by the SHA-256 of its contents, not a label the model makes up.</span></li>
-        <li><strong>Nothing gets overwritten</strong><span>The ledger only appends. Earlier events stay exactly as they were, with no silent edits.</span></li>
+        <li><strong>Nothing gets overwritten</strong><span>The store only appends. No operation in the workflow edits a captured file or deletes an earlier ledger event.</span></li>
         <li><strong>Every byte is accounted for</strong><span>What you captured equals what you kept plus what you explicitly cut. The math has to add up.</span></li>
-        <li><strong>Claims check the originals</strong><span>A claim only counts if it cites records pulled back from the ledger. Otherwise it is UNVERIFIED.</span></li>
+        <li><strong>Claims check the originals</strong><span>A claim only counts if it cites real evidence pulled back from the store, not a summary. Otherwise it says UNVERIFIED.</span></li>
       </ul>
       <div class="terminal" id="terminal">
         <div class="terminal-top">
           <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
           <button type="button" id="copy-btn" aria-label="Copy quickstart command">Copy</button>
         </div>
-        <code id="cmd">curl -fsSL -O https://raw.githubusercontent.com/awdemos/compactation/v0.0.2/COMPACTATION.md</code>
+        <code id="cmd">curl -fsSL -O https://raw.githubusercontent.com/awdemos/compactation/v0.1.0/COMPACTATION.md</code>
         <div class="copy-status" id="copy-status" role="status" aria-live="polite"></div>
       </div>
     </div>
@@ -215,9 +215,9 @@
           <div class="card"><span class="tag">01</span><h3>Save it before you shrink it</h3><p>Store the raw bytes in an immutable, hash-addressed store before making any compact view of them.</p></div>
           <div class="card"><span class="tag">02</span><h3>Project, don't rewrite</h3><p>What the model sees is just a working view. Each view points back to records and lists what it left out.</p></div>
           <div class="card"><span class="tag">03</span><h3>No silent cuts</h3><p>Every omission names a policy, a reason, and the records it touches. Everything else stays put.</p></div>
-          <div class="card"><span class="tag">04</span><h3>Check originals before deciding</h3><p>Fixes, gates, and reports cite restored records. A summary on its own is UNVERIFIED.</p></div>
-          <div class="card"><span class="tag">05</span><h3>Verify before using</h3><p>Recompute the hashes, follow the references, and balance the byte counts. If anything doesn't match, throw the projection out.</p></div>
-          <div class="card"><span class="tag">06</span><h3>Budget and stop</h3><p>Stop when checks pass, an enforced budget runs out, or progress stalls. When it stalls, escalate to the human.</p></div>
+          <div class="card"><span class="tag">04</span><h3>Check originals before deciding</h3><p>Before a fix or report, pull the primary records back and read them. A summary or context note on its own is UNVERIFIED.</p></div>
+          <div class="card"><span class="tag">05</span><h3>Verify before using</h3><p>Recompute hashes, balance byte counts, and check the projection was built for the model you are running. If anything fails, re-derive it.</p></div>
+          <div class="card"><span class="tag">06</span><h3>Budget and stop</h3><p><code>green</code> means checks pass with no budget cuts, <code>budget</code> means the view was trimmed to fit, and <code>stall</code> means integrity failed. Two identical stalls go to a human.</p></div>
           <div class="card"><span class="tag">07</span><h3>Report where things came from</h3><p>Show the ledger, the token estimator, what you omitted, and whether each figure has actually been validated.</p></div>
         </div>
       </div>
@@ -227,14 +227,15 @@
       <div class="wrap">
         <p class="eyebrow">How it works</p>
         <h2>An evidence chain you can follow yourself</h2>
-        <p class="sub">Small enough to implement in an afternoon, strict enough that someone else can audit every byte.</p>
+        <p class="sub">A compactation strategy is choosing what stays in context, what leaves, and how you get exact bytes back. The tool makes each choice explicit.</p>
         <div class="flow" aria-label="Operations flow">
           <span>capture</span><b aria-hidden="true">&#8594;</b><span>ledger</span><b aria-hidden="true">&#8594;</b><span>project</span><b aria-hidden="true">&#8594;</b><span>verify</span><b aria-hidden="true">&#8594;</b><span>retrieve</span><b aria-hidden="true">&#8594;</b><span>report</span>
         </div>
-        <div class="equation">captured bytes = projected excerpt bytes + dedupe + bounds + redaction + decode + drop + integrity bytes</div>
-        <div class="grid two" style="margin-top:20px">
-          <div class="card"><h3>Works with the models you already use</h3><p>Every projection records which model family, estimator, and policy produced it. Provider-side compaction gets logged as a context event, not treated as evidence. Switch models mid-task and the agent rebuilds its projections and re-checks the references.</p></div>
-          <div class="card"><h3>Honest about its limits</h3><p>A Markdown file can't enforce budgets, triggers, or kill switches. Those belong to the runtime. If the runtime can't enforce something, the agent has to say so and dial back how much autonomy it claims.</p></div>
+        <div class="equation">captured bytes = projected excerpt bytes + dedupe + bounds + redaction + decode + drop_kinds + integrity bytes</div>
+        <div class="grid three" style="margin-top:20px">
+          <div class="card"><h3>Fits the model you're running</h3><p>Give <code>project</code> a model and context budget. It spends a declared fraction on evidence, ranks <code>priority_kinds</code> and recent records first, and cuts logs from the head so errors at the tail survive. Pin critical IDs and they never get cut by budget.</p></div>
+          <div class="card"><h3>Pulls back slices, not whole logs</h3><p><code>retrieve</code> checks the full file's hash and can return just a byte range. You can cite records that didn't fit in the projection, because compacting your context shouldn't make evidence unquotable.</p></div>
+          <div class="card"><h3>Honest about what a file can't do</h3><p>A Markdown file can't enforce a live context window or kill switch, so <code>budget_enforced</code> stays false from the CLI. Provider compaction is logged with <code>context</code> as a runtime event, never as evidence.</p></div>
         </div>
       </div>
     </section>
@@ -244,22 +245,23 @@
         <p class="eyebrow">Reference implementation</p>
         <h2>A ledger instead of string surgery</h2>
         <p class="sub">A dependency-free Python CLI that implements every operation in the contract. We built it because letting agents edit their own memory as plain strings doesn't end well either.</p>
-        <pre>capture   python3 tools/compactation.py capture --file noisy.log --kind log
-project   python3 tools/compactation.py project --policy policy.json --out projection.json
-verify    python3 tools/compactation.py verify --projection projection.json
-retrieve  python3 tools/compactation.py retrieve --id &lt;record-id&gt; --out evidence.bin
-report    python3 tools/compactation.py report --projection projection.json --claims claims.json</pre>
+        <pre>capture   python3 tools/compactation.py capture --file noisy.log --kind log --model &lt;model&gt;
+project   python3 tools/compactation.py project --policy policy.json --model &lt;model&gt; --context-budget 200k --out projection.json
+verify    python3 tools/compactation.py verify --projection projection.json --expect-model &lt;model&gt;
+retrieve  python3 tools/compactation.py retrieve --id &lt;record-id&gt; --start-byte 1024 --end-byte 4096
+report    python3 tools/compactation.py report --projection projection.json --claims claims.json --expect-model &lt;model&gt;</pre>
         <table>
           <thead><tr><th>What you get</th><th>How it works</th></tr></thead>
           <tbody>
             <tr><td>Identical bytes, one record</td><td>The ID is <code>sha256(bytes)</code>, so capturing the same file twice returns the same record</td></tr>
-            <tr><td>Tampering fails loudly</td><td><code>retrieve</code> and <code>verify</code> refuse objects whose hashes don't match</td></tr>
-            <tr><td>Redaction never touches the source</td><td>Policies only redact inside a projection; stored bytes stay intact</td></tr>
-            <tr><td>Uncited claims get flagged</td><td><code>report</code> checks each claim against the ledger and marks uncited ones UNVERIFIED</td></tr>
+            <tr><td>Tampering fails loudly</td><td><code>retrieve</code>, <code>verify</code>, and <code>report</code> check hashes and refuse changed objects</td></tr>
+            <tr><td>Redaction holds in reports too</td><td>Policies never edit stored bytes, and <code>report</code> applies the same redaction rules to what it displays</td></tr>
+            <tr><td>Summaries can't prove themselves</td><td>Claims backed only by summaries, derived notes, or context events are marked UNVERIFIED</td></tr>
+            <tr><td>Omitted records stay citable</td><td><code>report</code> checks cited IDs against the whole store, not just what fit in the projection</td></tr>
             <tr><td>Obvious secrets get blocked</td><td>Capture refuses common secret patterns unless you explicitly give a reason</td></tr>
           </tbody>
         </table>
-        <p class="sub" style="margin-top:20px">The repo ships with 52 unit tests and a noisy-log demo you can run end to end. Token counts come from a named <code>utf8_bytes_over_4</code> heuristic: they're rough estimates, not real tokenizer output.</p>
+        <p class="sub" style="margin-top:20px">The skill bundles <code>compactation.py</code> and a default policy so it works outside this repo, and the repo ships with 69 unit tests plus an end-to-end demo. Token counts use a named <code>utf8_bytes_over_4</code> heuristic (configurable divisor): they're estimates, not real tokenizer output.</p>
       </div>
     </section>
 
@@ -269,7 +271,7 @@ report    python3 tools/compactation.py report --projection projection.json --cl
         <h2>Maintained like a standard, not a blog post</h2>
         <div class="grid two">
           <div class="card"><span class="tag">Traceability</span><h3>Every rule points somewhere real</h3><p>The traceability matrix maps each rule to a CLI command, a skill instruction, or an explicit runtime requirement outside this repo. It also records the 37 percent expectation as unvalidated.</p></div>
-          <div class="card"><span class="tag">Releases</span><h3>Signed tags and checksums</h3><p>Every release is tagged and signed, so you can check it with <code>git tag -v v0.0.2</code>. SHA-256 checksums for tracked files go in the changelog, and each release publishes an SPDX SBOM.</p></div>
+          <div class="card"><span class="tag">Releases</span><h3>Signed tags and checksums</h3><p>Every release is tagged and signed, so you can check it with <code>git tag -v v0.1.0</code>. SHA-256 checksums for tracked files go in the changelog, and each release publishes an SPDX SBOM.</p></div>
           <div class="card"><span class="tag">Review</span><h3>Deliberately argued against</h3><p>This repo reviews itself using ADVERSARIAL_REVIEW.md: one angle at a time, evidence for every finding, and a challenger whose job is to push back on weak ones.</p></div>
           <div class="card"><span class="tag">Contribution</span><h3>Issues first, signed commits</h3><p>Every PR has to link an accepted issue, commits on main must be signed, and merges need NCO signoff from a reviewer who didn't write the change. So far this has been a solo project, so no independent signoff has happened yet; the repo states that openly.</p></div>
         </div>
@@ -291,7 +293,7 @@ report    python3 tools/compactation.py report --projection projection.json --cl
 
   <footer>
     <div class="wrap footer-row">
-      <div>COMPACTATION.md v0.0.2 · MITNCOAI-1.0 licensed · NCO of record: Andrew White</div>
+      <div>COMPACTATION.md v0.1.0 · MITNCOAI-1.0 licensed · NCO of record: Andrew White</div>
       <div><a href="https://github.com/awdemos/compactation">GitHub</a> · <a href="https://github.com/awdemos/compactation/blob/main/docs/BOUNDEDNESS-PROOF.md">Boundedness proof</a> · <a href="https://github.com/awdemos/compactation/blob/main/docs/VALIDATION.md">Validation plan</a> · <a href="https://adversarial-review.com">Adversarial review</a></div>
     </div>
   </footer>

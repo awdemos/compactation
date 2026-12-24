@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the SPDX SBOM and the current release checksum block.
 
-Dev-only script. It excludes itself, the changelog, and the SBOM from checksums
-so no file contains its own hash. Earlier changelog sections are preserved.
+Dev-only script. It excludes the changelog and SBOM from checksums so no file
+contains its own hash. Earlier changelog sections are preserved.
 """
 
 from __future__ import annotations
@@ -14,8 +14,10 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.0.2"
-CREATED = "2026-11-26T00:00:00Z"
+VERSION = "0.1.0"
+CREATED = "2026-12-24T00:00:00Z"
+LICENSE_SPDX = "LicenseRef-MITNCOAI-1.0"
+RELEASE_DATE = "2026-12-24"
 EXCLUDED = {
     "CHANGELOG.md",
     "sbom.spdx.json",
@@ -26,14 +28,24 @@ EXCLUDED = {
     "__pycache__",
 }
 RELEASE_NOTES = [
-    "- Add `docs/BOUNDEDNESS-PROOF.md`: a short proof that correctness requires "
-    "bounded operations, budget and model scope, and guarded paths.",
-    "- Bump the contract, CLI, example policy, package metadata, and site to v0.0.2; "
-    "the seven rules and operations contract are unchanged.",
-    "- Keep `compactation/policy/0.0.1` policies valid while emitting and "
-    "documenting `compactation/policy/0.0.2`.",
-    "- Add regression tests for legacy policy acceptance and the current projection "
-    "schema; preserve earlier changelog checksum history.",
+    "- Make projections real compactation strategies: token budgets derived from "
+    "`context_budget` and `context_fraction` (or `max_tokens_total`), priority and "
+    "recency ordering, tail-biased bounds with honest byte spans, pinned `keep_ids` "
+    "semantics, and a disjoint three-set `id_accounting` partition.",
+    "- Fix `report` provenance and safety: verify-first refusal on all failed checks, "
+    "store-wide citations so records omitted from a projection stay citable, derived "
+    "summaries and context-state events cannot back a claim alone, `byte_ranges` "
+    "support, and policy redaction applied to displayed evidence.",
+    "- Add bounded `retrieve` byte ranges, the `context` command for context-state "
+    "ledger events, `--expect-model` and `model_declared` checks on `verify` and "
+    "`report`, and per-field metadata redaction that preserves a clean allow reason.",
+    "- Overhaul `SKILL.md` and `default-protocol.md` around the compactation loop, "
+    "bundle `compactation.py` and `default-policy.json` inside the skill with parity "
+    "tests, and unify the canonical output block across all three documents.",
+    "- Bump to v0.1.0 because operations and policy behavior changed (legacy "
+    "`0.0.1`/`0.0.2` policy projections still re-derive and verify), and align all "
+    "license labels and notices with `MITNCOAI-1.0` (`LicenseRef-MITNCOAI-1.0`). "
+    "Closes #1.",
 ]
 
 
@@ -78,8 +90,8 @@ def make_sbom(files: list[Path]) -> None:
         "supplier": "Person: Andrew White",
         "downloadLocation": "https://github.com/awdemos/compactation",
         "filesAnalyzed": False,
-        "licenseConcluded": "MIT",
-        "licenseDeclared": "MIT",
+        "licenseConcluded": LICENSE_SPDX,
+        "licenseDeclared": LICENSE_SPDX,
         "copyrightText": "Copyright (c) 2026 Andrew White",
         "externalRefs": [
             {
@@ -96,7 +108,7 @@ def make_sbom(files: list[Path]) -> None:
                 "fileName": f"./{path.as_posix()}",
                 "SPDXID": spdx_id(path.as_posix()),
                 "checksums": [{"algorithm": "SHA256", "checksumValue": sha256(path)}],
-                "licenseConcluded": "MIT",
+                "licenseConcluded": LICENSE_SPDX,
                 "copyrightText": "Copyright (c) 2026 Andrew White",
             }
         )
@@ -152,16 +164,17 @@ def make_changelog(files: list[Path]) -> None:
     lines = [
         "# Changelog",
         "",
-        "Semantic versioning: the seven rules, the operations contract, and the",
-        "model-strategy rules in `COMPACTATION.md` are the stable API. Examples,",
-        "wording, the reference tool internals, and the site may tighten in patch",
-        "releases.",
+        "Semantic versioning (pre-1.0): the seven rule names and operations are the",
+        "core contract. Operations or policy semantics that change behavior bump",
+        "the minor version (for example v0.0.x to v0.1.0), while patch releases",
+        "keep those contracts compatible. Legacy policy schemas keep their",
+        "original derivation.",
         "",
         "## [Unreleased]",
         "",
         "- No unreleased changes.",
         "",
-        f"## [v{VERSION}] - 2026-11-26",
+        f"## [v{VERSION}] - {RELEASE_DATE}",
         "",
         *RELEASE_NOTES,
         "",

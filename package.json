@@ -1,7 +1,7 @@
 {
   "name": "compactation.dev",
-  "version": "0.0.2",
-  "description": "An open standard and reference tool that help coding agents save raw evidence before compacting context and verify claims against original bytes.",
+  "version": "0.1.0",
+  "description": "An open standard, skill, and reference CLI for budget-sized context projections backed by a content-addressed evidence ledger.",
   "scripts": {
     "test": "python3 -m unittest discover -s tests",
     "demo": "python3 examples/demo.py",
@@ -18,7 +18,7 @@
     "provenance",
     "open-standard"
   ],
-  "license": "MIT",
+  "license": "LicenseRef-MITNCOAI-1.0",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/awdemos/compactation/issues"

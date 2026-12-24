@@ -2,13 +2,13 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "compactation-v0.0.2",
-  "documentNamespace": "https://compactation.dev/spdx/compactation-v0.0.2",
+  "name": "compactation-v0.1.0",
+  "documentNamespace": "https://compactation.dev/spdx/compactation-v0.1.0",
   "creationInfo": {
-    "created": "2026-11-26T00:00:00Z",
+    "created": "2026-12-24T00:00:00Z",
     "creators": [
       "Person: Andrew White",
-      "Tool: compactation-release-metadata-0.0.2"
+      "Tool: compactation-release-metadata-0.1.0"
     ],
     "licenseListVersion": "3.25"
   },
@@ -19,18 +19,18 @@
     {
       "SPDXID": "SPDXRef-Package-compactation",
       "name": "compactation",
-      "versionInfo": "0.0.2",
+      "versionInfo": "0.1.0",
       "supplier": "Person: Andrew White",
       "downloadLocation": "https://github.com/awdemos/compactation",
       "filesAnalyzed": false,
-      "licenseConcluded": "MIT",
-      "licenseDeclared": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
+      "licenseDeclared": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/awdemos/compactation@0.0.2"
+          "referenceLocator": "pkg:github/awdemos/compactation@0.1.0"
         }
       ]
     }
@@ -42,10 +42,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "2beaa8924ba22e618c141d342532ab237e7660016266381e25a994dd5eedd88c"
+          "checksumValue": "72a0e0173e015efa11b48ab2411510c207b3b903ac80f724a2c36001e22fcbfb"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -57,7 +57,7 @@
           "checksumValue": "4aa6c46c6708696cbf331b2c29a0e8a6ebb6592d4ac692ca5dd5f6daca83ef48"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -66,10 +66,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "c11dbce8ced90d4cf4eacf2dbef46ed0d4e21a1213a048a20a4f135616f715fa"
+          "checksumValue": "0c0c1fea59d35af4c9c66675c24ded3e1ef0ebca48af8ac7c67dc7b138948c72"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -81,7 +81,7 @@
           "checksumValue": "44f8473a1878a8f3a1181d7834de1c503d99b1950fdfe8335c9870f7df77797b"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -90,10 +90,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "44015a2f28572408fc4f095e56fde4ddc1c361cfc708f9bbf27ddee55f294db1"
+          "checksumValue": "aabc20ad7490ae8efb6abc0897f39e0fee8a6a866adcdb1dab813b4ee2420c55"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -102,10 +102,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "d9f3316fa10f0ed773c8b8bf4a5ee3e2c2370fc1aa74af11e3f8815cac825a17"
+          "checksumValue": "1d5c452e758a2a59d76f85fdc6f746b2a1fa2c390557a1162eb7380a6483b5fd"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -117,7 +117,7 @@
           "checksumValue": "8f4f667ad2b227f03fb572f837ca074b40cafef41542441da0426b991e8ed6dd"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -129,7 +129,7 @@
           "checksumValue": "8782f4d465643d56e35cc1ae5448c24714a160329e8282993889ad96936070d2"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -138,10 +138,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "f0700bd85122be1876fe1c0f064038eca8ad6c2e3abd4437eec52cbf3ae4198f"
+          "checksumValue": "821a50bd90654d7f66da1493c154c0374328e7d9899307a161844598bd7cacdc"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -150,10 +150,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "90798f6cd2a67bad5db761f190ad184cde251a5b5503d0c634a1206831009d76"
+          "checksumValue": "cbac37307f9789cbc7242bfbb5bc2569bbea3493aca0b070fb87597e32a46351"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -162,10 +162,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "2f63c9d6738bb95db93fbe0b51f9e28eebdec10b244e22d3444657b5711d6b97"
+          "checksumValue": "ea3a0ea0004b9c5754a2db69d59585aecc2fba8487f806ca39f09a8b72e28277"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -174,10 +174,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "8243a225ede8bb2f568e84b83aaf9a121583a0d893953042a7f8550dea21290c"
+          "checksumValue": "5ac0fc6cf4ba83cd631d5b17084f2cbb4695753c900774b7d5f15ed547485456"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -186,10 +186,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "8966fe7b766b09732ba26c8e075abbed6d595311dadfa24478d62e357790b641"
+          "checksumValue": "7665e510265dd3fb46df883a7a0c884eb208d2c46fd8fe1b2844d84d439d0ee0"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -201,7 +201,7 @@
           "checksumValue": "bf713180894ddc541d12d28cbc437ffd805513c4b424c25473f5284336f367f9"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -210,10 +210,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "ae2e995eb46a87069637e8a208a376ace15c475d33e2e421cf3891e6f0c6bbdc"
+          "checksumValue": "9f3617cd4800d93cb90e5c2e5e180df9251d2490f4ebc451c0c8085733f51ac7"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -222,10 +222,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "7531b9eeac9e8ffc34c42c0067cbdfb4e25e26bc071e1583e3a69f1252d5cd7a"
+          "checksumValue": "e174fc76a012325b83181c05c8a39c8ab7b142af094c09b9686bf8b6828d6dc6"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -237,7 +237,7 @@
           "checksumValue": "3fd985836b78bd045afa3529d9becb90124ddef08a74b040709b4e50c8579d39"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -246,10 +246,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "3e552b00208a7f983f8e07f856b6eacfafda5424256940b1ffd9d6f4cf4e27ba"
+          "checksumValue": "0a6489e88fb8d9a47b6879ee1af29bc0f471a506fd0153a2e2a8cfad1819621a"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -258,10 +258,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "f5391bfe128471b34c29186addd0b80a4985535cfdbac2f2085edea32ebff1a9"
+          "checksumValue": "ddc8f01ef7fb2cfdd6840053e18402e1e8975b12fe6c551311e8be3816214c23"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -270,10 +270,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "7531b9eeac9e8ffc34c42c0067cbdfb4e25e26bc071e1583e3a69f1252d5cd7a"
+          "checksumValue": "e174fc76a012325b83181c05c8a39c8ab7b142af094c09b9686bf8b6828d6dc6"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -285,7 +285,7 @@
           "checksumValue": "3fd985836b78bd045afa3529d9becb90124ddef08a74b040709b4e50c8579d39"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -294,10 +294,34 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "05a99cbf6a9d0bc4b2bbcbc6cabb415654d0b50f7297a028392cc4cfcac2e3e0"
+          "checksumValue": "f8c5074c4d99e323d21efcc7a2a688de63789cb9f2fca62e02accdbf767f4cb1"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
+      "copyrightText": "Copyright (c) 2026 Andrew White"
+    },
+    {
+      "fileName": "./skill/compactation/compactation.py",
+      "SPDXID": "SPDXRef-File-skill-compactation-compactation-py",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "37b8dbffa805157fff1e2d8e50de07461d3d9c91d6bd574976b71d9251ec101b"
+        }
+      ],
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
+      "copyrightText": "Copyright (c) 2026 Andrew White"
+    },
+    {
+      "fileName": "./skill/compactation/default-policy.json",
+      "SPDXID": "SPDXRef-File-skill-compactation-default-policy-json",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "6d79bd7726c14ef28713c785648cb88384d0a026d5ec3ecfd3dffcc9b78d863d"
+        }
+      ],
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -306,10 +330,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "8fcc75263919e969e05e6ed352a3e17a5fdceaa5354adef1d959012de863b82a"
+          "checksumValue": "3c3a24a4a99264cf692e4577fd665c44fe79cc3e827698455e8a5ddaa5a583b4"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -318,10 +342,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "c88d24b41b38ee752056edea53afeb1873464ab6f183084cd69f0ce86a11a5e3"
+          "checksumValue": "470275f7163e22fb6095d46faf33de9767c66898e5d57becb79b2c2224c41d94"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -330,10 +354,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "71efe481da7901630e245cd39acd6c2a45ecfbe7e5f063091edf0a733e263a92"
+          "checksumValue": "37b8dbffa805157fff1e2d8e50de07461d3d9c91d6bd574976b71d9251ec101b"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -345,7 +369,7 @@
           "checksumValue": "8e5555d88714ddfef5fa0cf2ce6500648cfe355cf44d8ec6af57c1729e49d788"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -354,10 +378,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "f694abeb84eac0b13d4d4eca7fbdcce21fce858c9959d434718e8a3314723289"
+          "checksumValue": "d0defb7aec58979e62e1f44cf0d75641d8ff7a4d9cb12d2a7761ea9879563e8e"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     },
     {
@@ -369,7 +393,7 @@
           "checksumValue": "e9fc30fdf81ed0837fb8c619462fa9eb6c11472c2019cb34d4bb54188bb7e073"
         }
       ],
-      "licenseConcluded": "MIT",
+      "licenseConcluded": "LicenseRef-MITNCOAI-1.0",
       "copyrightText": "Copyright (c) 2026 Andrew White"
     }
   ],
@@ -488,6 +512,16 @@
       "spdxElementId": "SPDXRef-Package-compactation",
       "relationshipType": "CONTAINS",
       "relatedSpdxElement": "SPDXRef-File-skill-compactation-SKILL-md"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-compactation",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-skill-compactation-compactation-py"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-compactation",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-skill-compactation-default-policy-json"
     },
     {
       "spdxElementId": "SPDXRef-Package-compactation",
