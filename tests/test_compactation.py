@@ -38,7 +38,7 @@ class CompactationTests(unittest.TestCase):
 
     def policy(self, **overrides: object) -> dict[str, object]:
         value: dict[str, object] = {
-            "schema": "compactation/policy/0.0.2",
+            "schema": "compactation/policy/0.1.0",
             "name": "test-policy",
             "keep_ids": [],
             "drop_kinds": [],
@@ -276,7 +276,7 @@ class CompactationTests(unittest.TestCase):
             [sys.executable, str(TOOL), "--version"], capture_output=True, check=False
         )
         self.assertEqual(result.returncode, 0)
-        self.assertIn(b"0.0.2", result.stdout)
+        self.assertIn(b"0.1.0", result.stdout)
 
     def test_legacy_policy_schema_is_accepted(self) -> None:
         record_id = self._record(b"legacy policy evidence\n")
@@ -313,7 +313,7 @@ class CompactationTests(unittest.TestCase):
         self._record(b"current schema evidence\n")
         projection, code = self.project()
         self.assertEqual(code, 0)
-        self.assertEqual(projection["schema"], "compactation/0.0.2")
+        self.assertEqual(projection["schema"], "compactation/0.1.0")
 
 
     def _record(self, data: bytes, kind: str = "log") -> str:
@@ -650,6 +650,403 @@ class CompactationTests(unittest.TestCase):
     def test_token_count_estimate_matches_bytes_heuristic(self) -> None:
         self.assertEqual(compactation.token_count_estimate(1000), 250)
         self.assertEqual(compactation.token_estimate(b"x" * 1000), 250)
+
+
+
+    def _v1_policy_path(self, **overrides: object) -> Path:
+        value: dict[str, object] = {
+            "schema": "compactation/policy/0.1.0",
+            "name": "v1-test",
+            "keep_ids": [],
+            "drop_kinds": [],
+            "redact": [],
+            "dedupe": True,
+            "priority_kinds": [],
+            "recent_first": True,
+            "bounds_strategy": "tail",
+            "context_fraction": 0.25,
+            "bytes_per_token": 4,
+        }
+        value.update(overrides)
+        path = self.root / "v1-policy.json"
+        path.write_text(json.dumps(value), encoding="utf-8")
+        return path
+
+    def _project_v1(self, policy_path: Path, *extra: str) -> tuple[dict, int]:
+        result = self.run_cli(
+            "project", "--policy", str(policy_path), "--model", "model-a", *extra
+        )
+        return json.loads(result.stdout), result.returncode
+
+    def test_skill_bundles_matching_cli_and_valid_policy(self) -> None:
+        bundled = ROOT / "skill" / "compactation" / "compactation.py"
+        self.assertEqual(bundled.read_bytes(), TOOL.read_bytes())
+        policy = compactation.validate_policy(
+            json.loads((ROOT / "skill/compactation/default-policy.json").read_text())
+        )
+        self.assertEqual(policy["schema"], "compactation/policy/0.1.0")
+
+    def test_report_display_respects_redaction_policy(self) -> None:
+        secret_like = b"DEMO_TOKEN_supersecret99"
+        rid = self._record(b"token value is " + secret_like + b" in config\n")
+        policy_path = self._v1_policy_path(
+            redact=[{"pattern": "DEMO_TOKEN_[A-Za-z0-9]+", "replacement": "[REDACTED]"}]
+        )
+        projection, code = self._project_v1(policy_path)
+        self.assertEqual(code, 0)
+        self.assertNotIn(secret_like.decode(), projection["core"]["records"][0]["excerpt"])
+        ppath = self.root / "proj.json"
+        ppath.write_text(json.dumps(projection), encoding="utf-8")
+        cpath = self.root / "claims.json"
+        cpath.write_text(json.dumps([{"claim": "token configured", "record_ids": [rid]}]))
+        result = self.run_cli("report", "--projection", str(ppath), "--claims", str(cpath))
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertNotIn(secret_like, result.stdout)
+        self.assertIn(b"[REDACTED]", result.stdout)
+        self.assertIn(b"display redacted by policy", result.stdout)
+
+    def test_report_byte_ranges_reach_past_500_bytes(self) -> None:
+        data = b"x" * 600 + b"PROOF: null pointer in parse_header\n" + b"y" * 2000
+        rid = self._record(data)
+        projection, _ = self._project_v1(self._v1_policy_path())
+        ppath = self.root / "proj.json"
+        ppath.write_text(json.dumps(projection), encoding="utf-8")
+        cpath = self.root / "claims.json"
+        cpath.write_text(json.dumps([{
+            "claim": "null pointer proven",
+            "record_ids": [rid],
+            "byte_ranges": {rid: [590, 640]},
+        }]))
+        result = self.run_cli("report", "--projection", str(ppath), "--claims", str(cpath))
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertIn(b"PROOF: null pointer in parse_header", result.stdout)
+        self.assertIn(b"hash-verified", result.stdout.lower())
+
+    def test_report_can_cite_record_omitted_from_projection(self) -> None:
+        drop_data = b"metric payload that was dropped from active context\n"
+        drop_id = self._record(drop_data, kind="metric")
+        keep_id = self._record(b"kept log evidence\n", kind="log")
+        projection, code = self._project_v1(
+            self._v1_policy_path(drop_kinds=["metric"])
+        )
+        self.assertEqual(code, 0)
+        projected_ids = {r["id"] for r in projection["core"]["records"]}
+        self.assertNotIn(drop_id, projected_ids)
+        self.assertIn(keep_id, projected_ids)
+        ppath = self.root / "proj.json"
+        ppath.write_text(json.dumps(projection), encoding="utf-8")
+        cpath = self.root / "claims.json"
+        cpath.write_text(json.dumps([{
+            "claim": "metric was captured", "record_ids": [drop_id]
+        }]))
+        result = self.run_cli("report", "--projection", str(ppath), "--claims", str(cpath))
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertIn(b"metric payload that was dropped", result.stdout)
+
+    def test_derived_summaries_cannot_back_claims_alone(self) -> None:
+        captured = self.run_cli(
+            "capture", "--kind", "summary", "--model", "model-a",
+            "--file", "-", data=b"my own summary of the run\n"
+        )
+        self.assertEqual(captured.returncode, 0)
+        summary_id = json.loads(captured.stdout)["id"]
+        flagged = self.run_cli(
+            "capture", "--kind", "note", "--derived", "--model", "model-a",
+            "--file", "-", data=b"derived note bytes\n"
+        )
+        flagged_id = json.loads(flagged.stdout)["id"]
+        primary_id = self._record(b"primary log evidence\n")
+
+        projection, code = self._project_v1(self._v1_policy_path())
+        self.assertEqual(code, 0)
+        ppath = self.root / "proj.json"
+        ppath.write_text(json.dumps(projection), encoding="utf-8")
+        cpath = self.root / "claims.json"
+        cpath.write_text(json.dumps([
+            {"claim": "summary-only claim", "record_ids": [summary_id]},
+            {"claim": "flagged-derived-only claim", "record_ids": [flagged_id]},
+            {"claim": "mixed claim", "record_ids": [summary_id, primary_id]},
+        ]))
+        result = self.run_cli("report", "--projection", str(ppath), "--claims", str(cpath))
+        self.assertEqual(result.returncode, compactation.EXIT_POLICY)
+        out = result.stdout.decode()
+        self.assertIn("summary-only claim - only derived/summary", out)
+        self.assertIn("flagged-derived-only claim - only derived/summary", out)
+        self.assertIn("mixed claim -> cited", out)
+
+    def test_legacy_ledger_summary_kind_without_derived_key_is_derived(self) -> None:
+        summary_id = self._record(b"legacy summary bytes\n", kind="summary")
+        self._record(b"real evidence bytes\n", kind="log")
+        projection, _ = self._project_v1(self._v1_policy_path())
+        ppath = self.root / "proj.json"
+        ppath.write_text(json.dumps(projection), encoding="utf-8")
+        cpath = self.root / "claims.json"
+        cpath.write_text(json.dumps([{"claim": "legacy summary claim", "record_ids": [summary_id]}]))
+        result = self.run_cli("report", "--projection", str(ppath), "--claims", str(cpath))
+        self.assertEqual(result.returncode, compactation.EXIT_POLICY)
+
+    def test_context_state_events_logged_and_not_evidence(self) -> None:
+        data = b"ordinary log line\n"
+        rid = self._record(data)
+        logged = self.run_cli(
+            "context", "--event", "provider_compaction",
+            "--model", "model-a", "--note", "window summarized"
+        )
+        self.assertEqual(logged.returncode, 0, logged.stderr.decode())
+        ctx_id = json.loads(logged.stdout)["id"]
+
+        projection, code = self._project_v1(self._v1_policy_path())
+        self.assertEqual(code, 0)
+        core = projection["core"]
+        self.assertEqual(core["coverage"]["captured_bytes"], len(data))
+        self.assertEqual(core["coverage"]["balanced"], True)
+        ppath = self.root / "proj.json"
+        ppath.write_text(json.dumps(projection), encoding="utf-8")
+        verified = self.run_cli("verify", "--projection", str(ppath))
+        self.assertEqual(verified.returncode, 0)
+        ledger_out = self.run_cli("ledger").stdout.decode()
+        self.assertIn(ctx_id, ledger_out)
+
+        cpath = self.root / "claims.json"
+        cpath.write_text(json.dumps([{"claim": "context event claim", "record_ids": [ctx_id]}]))
+        report = self.run_cli("report", "--projection", str(ppath), "--claims", str(cpath))
+        self.assertEqual(report.returncode, compactation.EXIT_POLICY)
+
+    def test_keep_ids_pinned_bypasses_budget_truncation_but_redacts(self) -> None:
+        pinned_data = b"PIN " + b"A" * 500 + b" SECRETVAL_abcdefgh tail\n"
+        pinned_id = self._record(pinned_data, kind="log")
+        other_id = self._record(b"other record " * 50, kind="metric")
+        policy_path = self._v1_policy_path(
+            keep_ids=[pinned_id],
+            drop_kinds=["metric"],
+            max_chars_per_record=20,
+            max_tokens_total=10,
+            redact=[{"pattern": "SECRETVAL_[a-z]+", "replacement": "[X]"}],
+        )
+        projection, code = self._project_v1(policy_path)
+        self.assertEqual(code, 0)
+        core = projection["core"]
+        pinned_rec = next(r for r in core["records"] if r["id"] == pinned_id)
+        self.assertNotIn("SECRETVAL", pinned_rec["excerpt"])
+        self.assertIn("[X] tail", pinned_rec["excerpt"])
+        self.assertTrue(core["coverage"]["balanced"])
+        self.assertIn(pinned_id, core["id_accounting"]["partially_omitted_ids"])
+        self.assertFalse(any(o["policy"] in ("bounds", "total_bounds") and pinned_id in o["ids"] for o in core["omissions"]))
+        self.assertEqual(other_id, next(iter(core["id_accounting"]["fully_omitted_ids"])))
+        self.assertEqual(core["exit_reason"], "green")
+
+        second_store = compactation.Store(self.root / "solo-store")
+        second_store.init()
+        solo_store_obj = self.store
+        self.store = second_store
+        try:
+            self._record(b"other record " * 50, kind="metric")
+            self.store.put_object(pinned_data)
+            self.store.append({"id": pinned_id, "hash": pinned_id, "bytes": len(pinned_data), "kind": "log"})
+            self.store.append({"id": other_id, "hash": other_id, "bytes": len(b"other record " * 50), "kind": "log"})
+            unpinned_budget = self._v1_policy_path(
+                keep_ids=[], drop_kinds=[], max_chars_per_record=4000, max_tokens_total=10
+            )
+            partial, _ = self._project_v1(unpinned_budget)
+            self.assertIn(pinned_id, partial["core"]["id_accounting"]["fully_omitted_ids"])
+            self.assertEqual(partial["core"]["exit_reason"], "budget")
+        finally:
+            self.store = solo_store_obj
+
+    def test_priority_kinds_and_recent_first_ordering(self) -> None:
+        log1 = self._record(b"log message one\n", kind="log")
+        err = self._record(b"error message\n", kind="error")
+        log2 = self._record(b"log message two\n", kind="log")
+        met = self._record(b"metric message\n", kind="metric")
+
+        recent, _ = self._project_v1(self._v1_policy_path(priority_kinds=["error", "log"]))
+        self.assertEqual(
+            [r["id"] for r in recent["core"]["records"]], [err, log2, log1, met]
+        )
+        fifo, _ = self._project_v1(
+            self._v1_policy_path(priority_kinds=["error", "log"], recent_first=False)
+        )
+        self.assertEqual(
+            [r["id"] for r in fifo["core"]["records"]], [err, log1, log2, met]
+        )
+
+    def test_tail_bounds_keep_error_at_end_and_budget_exit(self) -> None:
+        data = ("STARTUP-BANNER " + "z" * 300 + "\nFATAL: root cause at end\n").encode()
+        self._record(data)
+        projection, code = self._project_v1(
+            self._v1_policy_path(max_chars_per_record=28, bounds_strategy="tail")
+        )
+        self.assertEqual(code, 0)
+        core = projection["core"]
+        self.assertEqual(core["exit_reason"], "budget")
+        rec = core["records"][0]
+        self.assertIn("FATAL: root cause", rec["excerpt"])
+        self.assertNotIn("STARTUP-BANNER", rec["excerpt"])
+        self.assertGreater(rec["span"]["start"], 0)
+        self.assertEqual(rec["span"]["end"] - rec["span"]["start"], len(rec["excerpt"].encode()))
+        self.assertTrue(core["coverage"]["balanced"])
+
+    def test_token_budget_caps_unpinned_bytes_and_names_estimator(self) -> None:
+        self._record(b"q" * 5000, kind="log")
+        projection, code = self._project_v1(
+            self._v1_policy_path(max_tokens_total=100, bytes_per_token=4, max_chars_per_record=4000)
+        )
+        self.assertEqual(code, 0)
+        core = projection["core"]
+        self.assertEqual(core["estimator"], "utf8_bytes_over_4")
+        self.assertEqual(core["strategy"]["budget_bytes"], 400)
+        self.assertEqual(core["token_estimate"]["after"], 100)
+        self.assertTrue(core["coverage"]["balanced"])
+
+        sized, _ = self._project_v1(
+            self._v1_policy_path(bytes_per_token=2), "--context-budget", "200k"
+        )
+        self.assertEqual(sized["core"]["context_budget"], "200k")
+        self.assertEqual(sized["core"]["strategy"]["budget_tokens"], 50000)
+        self.assertEqual(sized["core"]["strategy"]["budget_bytes"], 100000)
+        self.assertEqual(sized["core"]["estimator"], "utf8_bytes_over_2")
+
+    def test_id_accounting_partition_disjoint_and_verified(self) -> None:
+        full = self._record(b"small full record\n", kind="p1")
+        partial = self._record(b"P" * 500, kind="p2")
+        dropped = self._record(b"drop me\n", kind="metric")
+        skipped = self._record(b"S" * 2000, kind="other")
+        projection, code = self._project_v1(
+            self._v1_policy_path(
+                priority_kinds=["p1", "p2", "other"],
+                drop_kinds=["metric"], max_chars_per_record=100, max_tokens_total=35
+            )
+        )
+        self.assertEqual(code, 0)
+        acc = projection["core"]["id_accounting"]
+        only, part, full_omit = (
+            set(acc["referenced_only_ids"]),
+            set(acc["partially_omitted_ids"]),
+            set(acc["fully_omitted_ids"]),
+        )
+        self.assertFalse(only & part or only & full_omit or part & full_omit)
+        self.assertEqual(only | part | full_omit, {full, partial, dropped, skipped})
+        self.assertEqual(part, {partial})
+        self.assertIn(full, only)
+        self.assertIn(dropped, full_omit)
+        self.assertIn(skipped, full_omit)
+
+        ppath = self.root / "proj.json"
+        acc["referenced_only_ids"] = sorted(only | {dropped})
+        projection["id"] = compactation.digest(compactation.canonical_json(projection["core"]))
+        ppath.write_text(json.dumps(projection))
+        bad = self.run_cli("verify", "--projection", str(ppath))
+        self.assertEqual(bad.returncode, compactation.EXIT_INTEGRITY)
+
+    def test_model_declared_and_expect_model_enforced(self) -> None:
+        self._record(b"evidence for model checks\n")
+        policy_path = self._v1_policy_path()
+        unnamed = self.run_cli("project", "--policy", str(policy_path))
+        self.assertEqual(unnamed.returncode, 0)
+        upath = self.root / "unnamed.json"
+        upath.write_text(unnamed.stdout.decode())
+        uverify = self.run_cli("verify", "--projection", str(upath))
+        self.assertEqual(uverify.returncode, compactation.EXIT_INTEGRITY)
+        self.assertFalse(json.loads(uverify.stdout)["pass"])
+
+        projection, _ = self._project_v1(policy_path)
+        ppath = self.root / "proj-a.json"
+        ppath.write_text(json.dumps(projection))
+        good = self.run_cli("verify", "--projection", str(ppath), "--expect-model", "model-a")
+        self.assertEqual(good.returncode, 0)
+        bad = self.run_cli("verify", "--projection", str(ppath), "--expect-model", "model-b")
+        self.assertEqual(bad.returncode, compactation.EXIT_INTEGRITY)
+
+        cpath = self.root / "claims.json"
+        cpath.write_text("[]")
+        rbad = self.run_cli(
+            "report", "--projection", str(ppath), "--claims", str(cpath),
+            "--expect-model", "model-b",
+        )
+        self.assertEqual(rbad.returncode, compactation.EXIT_POLICY)
+        rg = self.run_cli(
+            "report", "--projection", str(ppath), "--claims", str(cpath),
+            "--expect-model", "model-a",
+        )
+        self.assertEqual(rg.returncode, 0)
+
+    def test_retrieve_byte_ranges_and_tamper_rejection(self) -> None:
+        data = b"0123456789abcdef"
+        rid = self._record(data)
+        out = self.run_cli("retrieve", "--id", rid, "--start-byte", "4", "--end-byte", "10")
+        self.assertEqual(out.returncode, 0)
+        self.assertEqual(out.stdout, b"456789")
+
+        dest = self.root / "slice.bin"
+        out_file = self.run_cli(
+            "retrieve", "--id", rid, "--start-byte", "4", "--end-byte", "10", "--out", str(dest)
+        )
+        self.assertEqual(out_file.returncode, 0)
+        self.assertEqual(dest.read_bytes(), b"456789")
+        self.assertEqual(json.loads(out_file.stdout)["range"], [4, 10])
+
+        for start, end in (("-1", "4"), ("5", "5"), ("5", "4"), ("0", "99")):
+            bad = self.run_cli(
+                "retrieve", "--id", rid, "--start-byte", start, "--end-byte", end
+            )
+            self.assertEqual(bad.returncode, compactation.EXIT_INPUT)
+
+        self.store.object_path(rid).write_bytes(b"tampered bytes!!")
+        tampered = self.run_cli(
+            "retrieve", "--id", rid, "--start-byte", "0", "--end-byte", "4"
+        )
+        self.assertEqual(tampered.returncode, compactation.EXIT_INTEGRITY)
+
+    def test_metadata_redaction_keeps_clean_reason_per_field(self) -> None:
+        token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+        result = self.run_cli(
+            "capture", "--file", "-", "--note", token,
+            "--allow-secrets", "--reason", "approved fixture SEC-42",
+            data=b"clean metadata fixture\n",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        event = self.store.events()[-1]
+        self.assertNotIn(token, event["note"])
+        self.assertEqual(event["allow_reason"], "approved fixture SEC-42")
+
+    def test_legacy_v002_policy_projection_verifies(self) -> None:
+        self._record(b"legacy v0.0.2 evidence\n")
+        policy = {
+            "schema": "compactation/policy/0.0.2",
+            "name": "legacy-002",
+            "keep_ids": [],
+            "drop_kinds": [],
+            "redact": [],
+            "dedupe": True,
+            "max_chars_per_record": 4000,
+            "max_chars_total": 20000,
+        }
+        path = self.root / "legacy002.json"
+        path.write_text(json.dumps(policy))
+        projection, code = self._project_v1(path)
+        self.assertEqual(code, 0)
+        ppath = self.root / "legacy-proj.json"
+        ppath.write_text(json.dumps(projection))
+        verified = self.run_cli("verify", "--projection", str(ppath))
+        self.assertEqual(verified.returncode, 0)
+        self.assertTrue(json.loads(verified.stdout)["pass"])
+
+    def test_canonical_output_template_matches_across_documents(self) -> None:
+        import re as _re
+
+        def block(path: Path) -> str:
+            text = path.read_text(encoding="utf-8")
+            match = _re.search(r"```markdown\n(## Compactation - .*?\n)```", text, _re.S)
+            self.assertIsNotNone(match, str(path))
+            return match.group(1)
+
+        canonical = block(ROOT / "COMPACTATION.md")
+        self.assertEqual(block(ROOT / "skill/compactation/SKILL.md"), canonical)
+        self.assertEqual(block(ROOT / "skill/compactation/default-protocol.md"), canonical)
+        skill = (ROOT / "skill/compactation/SKILL.md").read_text()
+        self.assertNotIn("claude-sonnet", skill)
+        self.assertIn("default-protocol.md", skill)
+        self.assertIn("default-policy.json", skill)
 
 
 if __name__ == "__main__":

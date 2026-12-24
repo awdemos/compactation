@@ -1,7 +1,8 @@
 # Compactation: Agent Compaction Strategy Standard
 
-**Version:** 0.0.2
-**Status:** open-source standard, v0.0.2 follow-up release
+**Version:** 0.1.0
+**Status:** open-source standard, v0.1.0 strategy release
+**License:** MITNCOAI-1.0 (LicenseRef-MITNCOAI-1.0)
 **Companion:** `COMPACTATION.md` in the repo root is the agent-facing contract
 derived from this document.
 
@@ -61,9 +62,33 @@ and objects are never overwritten. Identical bytes map to the same record.
 ### 3.2 Projection
 
 A projection is a derived artifact, not a memory. It contains excerpts, source
-references (ID, hash, role, byte span), a coverage map, omission declarations,
-redaction counts, and a named token estimator. Its own ID is a hash of its core,
-so a stale or hand-edited projection can be detected.
+references (ID, hash, role, byte span in the processed record text), a coverage
+map, omission declarations, redaction counts, a named token estimator, and
+(under `0.1.0` policies) a `strategy` block and `id_accounting`. Its own ID is
+`sha256(canonical_json(core))`, so a stale or hand-edited projection fails
+`verify`.
+
+Under `compactation/policy/0.1.0`, `project` is a compactation strategy engine
+rather than a fixed FIFO character cap:
+
+- **Token-budget sizing:** the unpinned byte budget comes from `max_tokens_total
+  * bytes_per_token`, else `context_budget * context_fraction` tokens converted
+  to bytes (numeric budgets, or strings like `"200k"`), else 5000 tokens.
+  `max_chars_total`, if present, adds an extra byte cap. `bytes_per_token`
+  (default 4) names the estimator `utf8_bytes_over_<N>`.
+- **Priority and recency:** pinned `keep_ids` are considered first, then
+  unpinned records by `priority_kinds` order and, within a priority tier,
+  newest first when `recent_first` is true (default). New evidence and error
+  kinds beat stale noise instead of losing budget to the oldest log file.
+- **Bounds that keep errors:** `bounds_strategy: "tail"` (default) keeps the end
+  of an over-budget record, where failures are usually logged; `"head"` keeps
+  the start. Partial budget slices are used only when at least 64 bytes remain;
+  smaller remainders omit the record whole under `total_bounds` so fragments
+  stay readable. `span` records `start`, `end`, and `total` byte offsets into
+  the post-decode, post-redaction, post-line-dedupe text.
+- **Pinned records:** `keep_ids` bypass `drop_kinds`, whole-record dedupe, line
+  dedupe, and per-record/total budget caps. Redaction still applies to pinned
+  records for secret safety and its omitted bytes are declared.
 
 ### 3.3 Coverage
 
@@ -73,16 +98,40 @@ Coverage is an accounting identity, not a vibe:
 captured bytes = projected excerpt bytes + all declared omitted bytes
 ```
 
-Declared omissions come from named policies: `dedupe`, `bounds`,
-`total_bounds`, `redaction`, `decode`, `drop_kinds`, and `integrity`. A
-projection that cannot balance is not green, regardless of how small it is.
+For records included in the projection, omissions are computed stage by stage
+on the same byte length (decode, then each redaction rule, then line dedupe,
+then one combined bounds reduction), so they telescope exactly to
+`source_bytes - excerpt_bytes`. For records excluded whole (`drop_kinds`,
+whole-record `dedupe`, `total_bounds`, `integrity`, or expanding `decode`), a
+single omission declares all `source_bytes` and any staged per-record
+omissions or redaction counts for that record are discarded. As a result byte
+coverage always balances by construction unless integrity checks fail, which
+forces `exit_reason = stall`.
+
+Under `0.1.0` policies, `id_accounting` also partitions unique captured record
+IDs into three disjoint sets: `referenced_only_ids` (in the projection with no
+byte loss), `partially_omitted_ids` (in the projection with some omitted bytes),
+and `fully_omitted_ids` (not in the projection). This avoids the old confusion
+where partially truncated IDs were said to belong to a disjoint two-set
+partition while appearing in both lists.
 
 ### 3.4 Rehydration and claims
 
-Rehydration restores verbatim bytes by ID after hash verification. A claim in a
-decision or report must cite at least one rehydrated record. Without one it is
-labeled UNVERIFIED, never asserted. This is the rule that fixes yesterday's
-failure directly.
+Rehydration restores verbatim bytes by ID after whole-object SHA-256
+verification, either in full or as an exact `[start, end)` byte range via
+`retrieve --start-byte ... --end-byte ...`. Bounded retrieval matters for
+compactation strategy: pulling proof back into context must not refill the
+window with the whole log.
+
+`report` checks citations against primary records in the **store**, not only
+records whose excerpts fit inside the projection. A record omitted from active
+context is still fully citable once rehydrated. Claims that cite only derived
+records (summaries, notes flagged `--derived`, or kinds `summary`,
+`context_state`, `projection`) or context-state ledger events are labeled
+UNVERIFIED, as are uncited claims or invalid `byte_ranges`. `report` refuses to
+write any report when projection verification fails, and otherwise shows cited
+byte ranges after applying the policy's `redact` rules so report files do not
+reintroduce secrets removed from projections.
 
 ## 4. The seven rules and why they exist
 
@@ -109,24 +158,39 @@ capture -> ledger (append-only) -> project -> verify -> retrieve -> report
                                        +-- invalidate ------+
 ```
 
-- `capture` refuses secret-like patterns unless given an explicit reason.
-- `project` applies a JSON policy and fails closed on unresolved references.
-- `verify` rechecks object hashes, projection identity, excerpts, and coverage.
-- `retrieve` refuses to return bytes that fail hash verification.
-- `report` turns claims into cited evidence or UNVERIFIED entries.
+- `capture` refuses secret-like patterns unless given an explicit reason,
+  redacts only the metadata fields that trip patterns, and tags derived
+  records via `--derived` or derived kinds.
+- `context` appends a `context_state` ledger event (`bytes: 0`, `derived: true`)
+  for external runtime events such as provider compaction.
+- `project` applies a JSON policy and fails closed (`exit_reason=stall`, exit
+  code 2) on unresolved references. Exit code 0 covers both `green` and
+  `budget` projections.
+- `verify` rechecks object hashes, projection identity, store/policy
+  re-derivation, excerpts, coverage, references resolved, `model_declared`
+  (rejects `unspecified` and empty models), `--expect-model` when given, and
+  `id_accounting` when present. Legacy `0.0.1`/`0.0.2` policy schemas keep
+  their original derivation so existing v0.0.x projections still verify.
+- `retrieve` verifies the whole object hash and returns exact bytes or a
+  validated byte slice; invalid ranges exit with `EXIT_INPUT` (4).
+- `report` verifies first and refuses on failure, turns claims into store-cited
+  primary evidence or UNVERIFIED entries (exit 2 on any UNVERIFIED claim, with
+  report still written), and redacts displayed text under policy rules.
 
 Atomic writes and file locks make concurrent capture safe. Sharded object paths
 keep large stores usable. There are no third-party dependencies.
 
 ## 6. Model strategy
 
-The standard is explicitly multi-model. A projection records the model family
-that produced it, the estimator, and the policy. A provider compaction is
-logged as context state, not mistaken for a successful evidence operation. On a
-model switch, projections are re-derived and references re-verified; a summary
-written for model A is not assumed faithful for model B. An independent
-verifier from a different model family is preferred where available, and its
-absence is recorded.
+The standard is explicitly multi-model. A projection records the model
+that produced it, the context budget, the estimator, and the policy. `verify`
+rejects undeclared (`unspecified` or empty) models, and `--expect-model` on
+`verify` and `report` fails closed when the active model differs. A provider
+compaction is logged with `context` as a context-state ledger event, not stored
+as a claim-supporting object. On a model switch, projections are re-derived for
+the new model's budget and references re-verified; a summary written for model
+A is not assumed faithful for model B. An independent verifier from a different
+model family is preferred where available, and its absence is recorded.
 
 ## 7. Performance expectation
 
@@ -183,10 +247,20 @@ external controls.
   assignments, and text encodings but cannot prove arbitrary bytes are
   secret-free. `--allow-secrets` with a reason is the explicit escape hatch, and
   metadata that trips a pattern is redacted.
-- **Estimates stay estimates.** `utf8_bytes_over_4` is not a tokenizer; savings
-  percentages are estimates and the 37 percent expectation is UNVALIDATED.
+- **Estimates stay estimates.** `utf8_bytes_over_<N>` (default 4) is not a
+  tokenizer; savings percentages are estimates and the 37 percent expectation
+  is UNVALIDATED. Legacy policies keep `utf8_bytes_over_4`.
+- **Pinned records can exceed the unpinned token budget.** `keep_ids` bypass
+  budget caps by design. Operators who pin large records can exceed their
+  context target; `id_accounting` and coverage make pin costs visible.
+- **Report excerpts show cited ranges or the first 8192 bytes by default.**
+  Records longer than the default slice without an explicit `byte_ranges`
+  entry are labeled with their shown byte range. Display text passes through
+  policy redaction rules, so report excerpts are policy-redacted views rather
+  than raw unredacted dumps; exact raw bytes are available locally via
+  `retrieve`.
 
-## 11. Open questions for v0.2
+## 11. Open questions for future releases
 
 - Reference runtime for enforced budgets, triggers, and kill switches.
 - Cross-model fidelity measurement for projections.
