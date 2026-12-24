@@ -1,8 +1,12 @@
 {
-  "schema": "compactation/policy/0.0.2",
+  "schema": "compactation/policy/0.1.0",
   "name": "noisy-log-demo",
   "keep_ids": [],
   "drop_kinds": ["metric"],
+  "priority_kinds": ["error", "test", "log"],
+  "recent_first": true,
+  "bounds_strategy": "tail",
+  "max_tokens_total": 1250,
   "redact": [
     {
       "pattern": "DEMO_TOKEN_[A-Za-z0-9]+",
@@ -10,6 +14,5 @@
     }
   ],
   "dedupe": true,
-  "max_chars_per_record": 600,
-  "max_chars_total": 5000
+  "max_chars_per_record": 600
 }

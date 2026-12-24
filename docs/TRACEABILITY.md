@@ -26,20 +26,23 @@ not claim endorsement by any research paper or industry body.
 | R2 | Content-addressed IDs | `digest()` and `Store.put_object()`; ID validation in `retrieve` | Implementation |
 | R3 | Append-only ledger | `Store.append()` with flock and fsync; prefix test | Implementation |
 | R4 | Project, do not rewrite | `COMPACTATION.md` rule 2; `project` command; skill proof obligation | Project rule plus implementation |
-| R5 | No silent loss | `project` omissions with named policies; coverage identity tests | Implementation |
-| R6 | Rehydrate before deciding | `report` command and claim validation; skill rule 4 | Project rule plus implementation |
-| R7 | Verify before use | `verify` re-derives the core from store bytes and the recorded policy; forgery, tamper, and identity tests | Implementation |
-| R8 | Budget and exit | `max_chars_total` produces `exit_reason=budget`; stall classification | Mixed: enforcement requires runtime |
-| R9 | Report with provenance | `report` command renders ledger, estimator, UNVERIFIED, validation status | Implementation |
-| R10 | Model strategy | Model recorded in projections and reports; re-derive rule in skill | Project rule |
-| R11 | Secret hygiene | `detect_secrets()` refuses capture without reason; redaction policy never mutates stored bytes | Implementation |
+| R5 | No silent loss | `project` telescoping omissions with named policies, byte coverage identity, and `id_accounting` 3-set partition under `0.1.0` policies | Implementation |
+| R6 | Rehydrate before deciding | `retrieve` (full or byte range, whole-object hash check) and `report` store-wide primary citation checks | Project rule plus implementation |
+| R7 | Verify before use | `verify` re-derives core from store/policy and checks `model_declared`, `--expect-model`, and `id_accounting`; forgery and tamper tests | Implementation |
+| R8 | Budget and exit | `context_fraction` / `max_tokens_total` budget bytes and `max_chars_per_record` produce `exit_reason=budget` on `bounds`/`total_bounds` cuts; unresolved or unbalanced checks give `stall`; runtime budget enforcement external | Mixed: enforcement requires runtime |
+| R9 | Report with provenance | `report` verify-first refusal, store-wide primary citations, `byte_ranges` display slices, policy-redacted display, UNVERIFIED labels and exit code 2 | Implementation |
+| R10 | Model strategy | Model recorded and required non-`unspecified` by `verify`; `--expect-model` on `verify`/`report`; `context` logs context-state events; re-project on switch in skill | Mixed: model label from caller, mismatch check implemented |
+| R11 | Secret hygiene | `detect_secrets()` refuses capture without reason; redaction policy never mutates stored bytes; `report` display applies policy `redact` rules | Implementation |
 | R12 | Atomic durable writes | `atomic_write()` with fsync and os.replace | Implementation |
 | R13 | Triggers, enforced budgets, kill switch, isolated verifier contexts | Not provided by Markdown or the CLI; `context_budget` and `budget_enforced` are advisory fields | Runtime requirement |
-| R14 | Store immutability from external writers | `guard_output_path()` refuses `--out` targets inside the store for `project`, `retrieve`, and `report` | Implementation |
-| R15 | Byte-accurate spans and bounded redaction | Byte-based span arithmetic; conservative regex subset in `safe_redact_pattern()` and pattern-length checks in `validate_policy()` | Implementation |
-| R16 | Secret hygiene in metadata | `cmd_capture()` scans note, reason, kind, model, and source, then redacts secret-bearing metadata | Implementation |
-| R17 | Verify before reporting | `cmd_report()` re-runs projection verification and refuses identity or derivation failures | Implementation |
-| R18 | Bounded authority, budget, and paths | `docs/BOUNDEDNESS-PROOF.md`; skill proof obligations; runtime boundary in `COMPACTATION.md` | Design proof, not performance evidence |
+| R14 | Store immutability from external writers | `guard_output_path()` refuses `--out` targets inside the store for `project`, `retrieve` (including slices), and `report` | Implementation |
+| R15 | Byte-accurate spans and bounded redaction | Processed-text byte `span` offsets (`start`, `end`, `total`); conservative regex subset in `safe_redact_pattern()` and non-expanding replacements | Implementation |
+| R16 | Secret hygiene in metadata | `cmd_capture()` and `cmd_context()` scan metadata; capture redacts only the fields that trip patterns so clean `allow_reason` survives | Implementation |
+| R17 | Verify before reporting | `cmd_report()` re-runs full projection verification (including model checks) and refuses any failed check before writing | Implementation |
+| R18 | Derived vs primary evidence | `capture --derived` and `DERIVED_KINDS` tagging; `report` requires >=1 primary record per supported claim; `context` events never count as evidence | Implementation plus project rule |
+| R19 | Budget- and priority-aware projection strategy | `priority_kinds`, `recent_first`, `bounds_strategy` (`tail`/`head`), `context_fraction` / `max_tokens_total`, `bytes_per_token` estimator; pinned `keep_ids` semantics | Implementation |
+| R20 | Bounded rehydration | `retrieve --start-byte` / `--end-byte` exact byte slices after full-object hash verification | Implementation |
+| R21 | Bounded authority, budget, and paths | `docs/BOUNDEDNESS-PROOF.md` v0.1.0 I1-I4 and B1-B3; skill proof obligations; runtime boundary | Design proof, not performance evidence |
 
 ## Project choices not dictated by the failure
 
@@ -47,6 +50,8 @@ not claim endorsement by any research paper or industry body.
 |----|--------------|--------|
 | P1 | Seven protocol rules are a stable API | Gives adopters a versionable contract. |
 | P2 | SHA-256 of exact bytes is the only record ID | Removes agent-chosen labels that could hide rewrites. |
+| P8 | Derived summaries and context-state events never serve as primary claim support | Keeps a self-written summary from laundering itself into evidence. |
+| P9 | Claims cite the store, not just projection excerpts | Compactation is useful only if evidence left out of active context stays citable after rehydration. |
 | P3 | Coverage is an accounting identity | Turns "we did not lose anything" into a checkable claim. |
 | P4 | Token estimate is UTF-8 bytes over 4, always named | Avoids presenting a heuristic as a model tokenizer. |
 | P5 | Uncited claim becomes UNVERIFIED, not an error hidden from the report | Keeps failures visible without letting them masquerade as evidence. |
@@ -59,7 +64,7 @@ not claim endorsement by any research paper or industry body.
 |-------|--------|----------|--------|
 | Roughly 37 percent better-than-average session-management success | Operator's initial trial on 2026-11-25, no control group | `README.md`, `index.html`, `COMPACTATION.md`, `docs/VALIDATION.md` | Expectation, UNVALIDATED |
 | Roughly 37 percent token reduction in the initial trial | Operator report of that single session | `docs/DESIGN.md`, site copy | Anecdotal observation of one session, not a general result |
-| Every merge has independent NCO signoff | Repository policy | `CONTRIBUTING.md`, site copy | Required policy, not yet observed; no PR has a signoff comment |
+| Every merge has independent NCO signoff | Repository policy | `CONTRIBUTING.md`, `README.md`, site copy | Required policy, not yet observed independently; solo-authored changes are recorded as such |
 
 Every public mention of either figure pairs it with the unvalidated status. No
 site copy presents the figure as a measured guarantee.
@@ -75,13 +80,18 @@ site copy presents the figure as a measured guarantee.
 | `verify` | `verify` | Covered |
 | `report` | `report` | Covered |
 | `ledger` | `ledger` | Covered |
+| `context` (context-state events) | `context` | Covered (added in v0.1.0) |
+| `estimate` | `estimate` | Covered |
+| Bounded rehydration | `retrieve --start-byte` / `--end-byte` | Covered (added in v0.1.0) |
+| Bundled skill CLI and policy | `skill/compactation/compactation.py`, `default-policy.json` | Covered; parity and policy tests assert sync with `tools/compactation.py` |
 | Enforced budgets | none | Explicitly external |
 | Triggers and kill switch | none | Explicitly external |
 | Isolated verifier context | independent process or different model family outside the CLI | Explicitly external |
 
 ## Verification boundary
 
-The tests prove that the reference implementation follows its own contract:
+The tests (unit tests plus the bundled-skill and template consistency checks)
+prove that the reference implementation follows its own contract:
 hashes verify, ledgers append, coverage balances, and uncited claims are
 labeled. They do not prove improved session outcomes. Measuring benefit requires
 the controlled comparison in `docs/VALIDATION.md`. Until that exists, describe

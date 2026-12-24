@@ -26,9 +26,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SCHEMA = "compactation/0.0.2"
-VERSION = "0.0.2"
-POLICY_SCHEMAS = {"compactation/policy/0.0.2", "compactation/policy/0.0.1"}
+SCHEMA = "compactation/0.1.0"
+VERSION = "0.1.0"
+CURRENT_POLICY_SCHEMA = "compactation/policy/0.1.0"
+LEGACY_POLICY_SCHEMAS = {"compactation/policy/0.0.1", "compactation/policy/0.0.2"}
+POLICY_SCHEMAS = LEGACY_POLICY_SCHEMAS | {CURRENT_POLICY_SCHEMA}
+DERIVED_KINDS = frozenset({"summary", "context_state", "projection"})
+MIN_PARTIAL_BUDGET_BYTES = 64
+DEFAULT_REPORT_SLICE_BYTES = 8192
+REDACTED_METADATA = "[REDACTED: metadata contained secret-like bytes]"
 ID_RE = re.compile(r"^[0-9a-f]{64}$")
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -100,13 +106,31 @@ def canonical_json(value: Any) -> bytes:
     ).encode("utf-8")
 
 
-def token_count_estimate(byte_count: int) -> int:
-    """Documented heuristic: ceil(UTF-8 bytes / 4). Not a model tokenizer."""
-    return max(1, math.ceil(byte_count / 4)) if byte_count else 0
+def token_count_estimate(byte_count: int, bytes_per_token: int = 4) -> int:
+    """Documented heuristic: ceil(UTF-8 bytes / bytes_per_token). Not a tokenizer."""
+    if byte_count <= 0:
+        return 0
+    return math.ceil(byte_count / bytes_per_token)
 
 
-def token_estimate(data: bytes) -> int:
-    return token_count_estimate(len(data))
+def token_estimate(data: bytes, bytes_per_token: int = 4) -> int:
+    return token_count_estimate(len(data), bytes_per_token)
+
+
+def context_budget_tokens(context_budget: str | int | None) -> int | None:
+    """Parse a numeric or k/m-suffixed token budget, or None if advisory text."""
+    if isinstance(context_budget, bool):
+        return None
+    if isinstance(context_budget, int):
+        return context_budget if context_budget >= 1 else None
+    if isinstance(context_budget, str):
+        match = re.fullmatch(r"\s*(\d+)\s*([km]?)\s*", context_budget.lower())
+        if match:
+            value = int(match.group(1))
+            suffix = match.group(2)
+            value *= 1000 if suffix == "k" else 1_000_000 if suffix == "m" else 1
+            return value if value >= 1 else None
+    return None
 
 
 def decoded_views(data: bytes) -> list[str]:
@@ -310,14 +334,24 @@ def cmd_capture(args: argparse.Namespace) -> int:
         )
     record_id = digest(data)
     object_existed = store.object_path(record_id).exists()
-    existing = {event["id"] for event in store.events()} if object_existed else set()
+    existing = {
+        event["id"] for event in store.events()
+        if event.get("type") != "context_state"
+    } if object_existed else set()
     duplicate = record_id in existing
     note = args.note or ""
     reason = args.reason or ""
     safe_kind, safe_model, safe_source = args.kind, args.model, source
     if metadata_flags:
-        redaction = "[REDACTED: metadata contained secret-like bytes]"
-        note = safe_kind = safe_model = safe_source = reason = redaction
+        def clean_meta(value: str) -> str:
+            return REDACTED_METADATA if detect_secrets(value.encode("utf-8")) else value
+
+        note = clean_meta(note)
+        reason = clean_meta(reason)
+        safe_kind = clean_meta(safe_kind)
+        safe_model = clean_meta(safe_model)
+        safe_source = clean_meta(safe_source)
+    is_derived = bool(getattr(args, "derived", False)) or args.kind in DERIVED_KINDS
     store.put_object(data)
     if not duplicate:
         store.append(
@@ -329,6 +363,7 @@ def cmd_capture(args: argparse.Namespace) -> int:
                 "model": safe_model,
                 "source": safe_source,
                 "note": note,
+                "derived": is_derived,
                 "secret_flags": flags,
                 "metadata_secret_flags": metadata_flags,
                 "allow_reason": reason,
@@ -396,10 +431,11 @@ def safe_redact_pattern(pattern_text: str) -> bool:
 def validate_policy(policy: Any) -> dict[str, Any]:
     if not isinstance(policy, dict) or policy.get("schema") not in POLICY_SCHEMAS:
         raise CompactationError(
-            "policy must be an object with schema 'compactation/policy/0.0.2' "
-            "or the legacy 'compactation/policy/0.0.1'",
+            "policy must be an object with schema 'compactation/policy/0.1.0' "
+            "(or legacy 'compactation/policy/0.0.2' / '0.0.1')",
             EXIT_INPUT,
         )
+    is_current = policy["schema"] == CURRENT_POLICY_SCHEMA
     for key, default in (
         ("keep_ids", []),
         ("drop_kinds", []),
@@ -411,14 +447,43 @@ def validate_policy(policy: Any) -> dict[str, Any]:
     policy.setdefault("name", "unnamed")
     policy.setdefault("dedupe", True)
     policy.setdefault("max_chars_per_record", 4000)
-    policy.setdefault("max_chars_total", 20000)
+    if is_current:
+        policy.setdefault("priority_kinds", [])
+        policy.setdefault("recent_first", True)
+        policy.setdefault("bounds_strategy", "tail")
+        policy.setdefault("bytes_per_token", 4)
+        policy.setdefault("context_fraction", 0.25)
+    else:
+        policy.setdefault("max_chars_total", 20000)
     def positive_int(value: object) -> bool:
         return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
     if not positive_int(policy["max_chars_per_record"]):
         raise CompactationError("max_chars_per_record must be a positive integer", EXIT_INPUT)
-    if not positive_int(policy["max_chars_total"]):
+    if "max_chars_total" in policy and not positive_int(policy["max_chars_total"]):
         raise CompactationError("max_chars_total must be a positive integer", EXIT_INPUT)
+    if not isinstance(policy["dedupe"], bool):
+        raise CompactationError("policy.dedupe must be a boolean", EXIT_INPUT)
+    if is_current:
+        if "max_tokens_total" in policy and not positive_int(policy["max_tokens_total"]):
+            raise CompactationError("max_tokens_total must be a positive integer", EXIT_INPUT)
+        if not isinstance(policy["priority_kinds"], list) or not all(
+            isinstance(kind, str) for kind in policy["priority_kinds"]
+        ):
+            raise CompactationError("priority_kinds must be a list of strings", EXIT_INPUT)
+        if not isinstance(policy["recent_first"], bool):
+            raise CompactationError("recent_first must be a boolean", EXIT_INPUT)
+        if policy["bounds_strategy"] not in ("head", "tail"):
+            raise CompactationError("bounds_strategy must be 'head' or 'tail'", EXIT_INPUT)
+        if not (
+            isinstance(policy["bytes_per_token"], int)
+            and not isinstance(policy["bytes_per_token"], bool)
+            and 1 <= policy["bytes_per_token"] <= 16
+        ):
+            raise CompactationError("bytes_per_token must be an integer in 1..16", EXIT_INPUT)
+        fraction = policy["context_fraction"]
+        if isinstance(fraction, bool) or not isinstance(fraction, (int, float)) or not (0 < fraction <= 1):
+            raise CompactationError("context_fraction must be a number in (0, 1]", EXIT_INPUT)
     for record_id in policy["keep_ids"]:
         Store.validate_id(str(record_id))
     if len(policy["redact"]) > 32:
@@ -462,10 +527,25 @@ def derive_core(
 
     Both `project` and `verify` call this function. Verification therefore
     recomputes coverage and excerpts from the store instead of trusting values
-    written into a projection file.
+    written into a projection file. Legacy policy schemas keep their original
+    derivation so projections created under v0.0.x still verify.
     """
+    if policy.get("schema") == CURRENT_POLICY_SCHEMA:
+        return _derive_core_strategy(store, policy, model, context_budget)
+    return _derive_core_legacy(store, policy, model, context_budget)
+
+
+def _derive_core_legacy(
+    store: Store,
+    policy: dict[str, Any],
+    model: str,
+    context_budget: str | int,
+) -> dict[str, Any]:
     policy_hash = digest(canonical_json(policy))
-    events = store.events()
+    events = [
+        event for event in store.events()
+        if event.get("type") != "context_state"
+    ]
     if not events:
         raise CompactationError("store has no captured records", EXIT_POLICY)
 
@@ -691,6 +771,319 @@ def derive_core(
     }
 
 
+def _bounded_slice(text: str, char_limit: int, byte_limit: int | None, strategy: str) -> tuple[str, int]:
+    """Return (slice, start_char_index) within head/tail char and byte bounds."""
+    s_idx, e_idx = 0, len(text)
+    if char_limit >= 0 and e_idx - s_idx > char_limit:
+        if strategy == "tail":
+            s_idx = e_idx - char_limit
+        else:
+            e_idx = s_idx + char_limit
+    if byte_limit is not None:
+        sizes = [len(ch.encode("utf-8")) for ch in text[s_idx:e_idx]]
+        total = sum(sizes)
+        if total > byte_limit:
+            if strategy == "tail":
+                used = 0
+                count = 0
+                for size in reversed(sizes):
+                    if used + size > byte_limit:
+                        break
+                    used += size
+                    count += 1
+                s_idx = e_idx - count
+            else:
+                used = 0
+                count = 0
+                for size in sizes:
+                    if used + size > byte_limit:
+                        break
+                    used += size
+                    count += 1
+                e_idx = s_idx + count
+    return text[s_idx:e_idx], s_idx
+
+
+def _derive_core_strategy(
+    store: Store,
+    policy: dict[str, Any],
+    model: str,
+    context_budget: str | int,
+) -> dict[str, Any]:
+    """Budget- and priority-driven projection for compactation/policy/0.1.0."""
+    policy_hash = digest(canonical_json(policy))
+    events = [
+        event for event in store.events()
+        if event.get("type") != "context_state"
+    ]
+    if not events:
+        raise CompactationError("store has no captured records", EXIT_POLICY)
+
+    bpt = policy["bytes_per_token"]
+    cb_tokens = context_budget_tokens(context_budget)
+    derived_budget_tokens = (
+        max(1, int(cb_tokens * policy["context_fraction"]))
+        if cb_tokens is not None else None
+    )
+    budget_tokens = policy.get("max_tokens_total") or derived_budget_tokens or 5000
+    budget_bytes = budget_tokens * bpt
+    if "max_chars_total" in policy:
+        budget_bytes = min(budget_bytes, policy["max_chars_total"])
+
+    keep_ids = set(policy["keep_ids"])
+    keep_order = {rid: index for index, rid in enumerate(policy["keep_ids"])}
+    drop_kinds = set(policy["drop_kinds"])
+    priority_kinds = policy["priority_kinds"]
+    prio_rank = {kind: index for index, kind in enumerate(priority_kinds)}
+    default_rank = len(priority_kinds)
+    recent_first = policy["recent_first"]
+    bounds_strategy = policy["bounds_strategy"]
+    limit_chars = policy["max_chars_per_record"]
+
+    indexed = list(enumerate(events))
+    pinned = sorted(
+        (pair for pair in indexed if pair[1]["id"] in keep_ids),
+        key=lambda pair: (keep_order.get(pair[1]["id"], len(keep_order)), pair[0]),
+    )
+    unpinned = sorted(
+        (pair for pair in indexed if pair[1]["id"] not in keep_ids),
+        key=lambda pair: (
+            prio_rank.get(pair[1].get("kind"), default_rank),
+            -pair[0] if recent_first else pair[0],
+            pair[0],
+        ),
+    )
+
+    seen_hashes: set[str] = set()
+    records: list[dict[str, Any]] = []
+    omissions: list[dict[str, Any]] = []
+    redactions: list[dict[str, Any]] = []
+    unresolved: list[str] = []
+    captured_bytes = 0
+    referenced_bytes = 0
+    unpinned_budget_used = 0
+    all_captured_ids: set[str] = set()
+
+    for _idx, event in pinned + unpinned:
+        record_id = event["id"]
+        source_bytes = event["bytes"]
+        captured_bytes += source_bytes
+        all_captured_ids.add(record_id)
+        is_pinned = record_id in keep_ids
+        try:
+            raw = store.get_object(record_id)
+        except CompactationError:
+            unresolved.append(record_id)
+            omissions.append({
+                "policy": "integrity",
+                "reason": "object missing or hash mismatch",
+                "ids": [record_id],
+                "bytes": source_bytes,
+            })
+            continue
+        if len(raw) != source_bytes:
+            unresolved.append(record_id)
+            omissions.append({
+                "policy": "integrity",
+                "reason": "record byte count differs from stored object",
+                "ids": [record_id],
+                "bytes": source_bytes,
+            })
+            continue
+        source_hash = event_hash(event, record_id)
+
+        if not is_pinned:
+            kind = event.get("kind")
+            if kind in drop_kinds:
+                omissions.append({
+                    "policy": "drop_kinds",
+                    "reason": f"kind {kind} excluded by policy",
+                    "ids": [record_id],
+                    "bytes": source_bytes,
+                })
+                continue
+            if policy["dedupe"] and source_hash in seen_hashes:
+                omissions.append({
+                    "policy": "dedupe",
+                    "reason": "identical content hash already referenced",
+                    "ids": [record_id],
+                    "bytes": source_bytes,
+                })
+                continue
+
+        staged_omissions: list[dict[str, Any]] = []
+        staged_redactions: list[dict[str, Any]] = []
+        text = raw.decode("utf-8", errors="replace")
+        effective_bytes = len(text.encode("utf-8"))
+        if effective_bytes > source_bytes:
+            unresolved.append(record_id)
+            omissions.append({
+                "policy": "decode",
+                "reason": "invalid UTF-8 expands on replacement",
+                "ids": [record_id],
+                "bytes": source_bytes,
+            })
+            continue
+        if effective_bytes < source_bytes:
+            staged_omissions.append({
+                "policy": "decode",
+                "reason": "invalid UTF-8 bytes replaced before projection",
+                "ids": [record_id],
+                "bytes": source_bytes - effective_bytes,
+            })
+
+        for index, rule in enumerate(policy["redact"]):
+            pattern = re.compile(str(rule["pattern"]))
+            replacement = str(rule["replacement"])
+            count = len(pattern.findall(text))
+            if count:
+                before_len = len(text.encode("utf-8"))
+                text = pattern.sub(lambda _match: replacement, text)
+                after_len = len(text.encode("utf-8"))
+                if after_len > before_len:
+                    raise CompactationError(
+                        f"redact[{index}] expands bytes; use a shorter replacement",
+                        EXIT_POLICY,
+                    )
+                if before_len > after_len:
+                    staged_omissions.append({
+                        "policy": "redaction",
+                        "reason": f"redact[{index}] shortened matching bytes",
+                        "ids": [record_id],
+                        "bytes": before_len - after_len,
+                    })
+                staged_redactions.append({"pattern": f"redact[{index}]", "count": count})
+
+        if policy["dedupe"] and not is_pinned:
+            seen_lines: set[str] = set()
+            kept_lines: list[str] = []
+            duplicate_bytes = 0
+            for line in text.splitlines(keepends=True):
+                key = line.strip()
+                if key and key in seen_lines:
+                    duplicate_bytes += len(line.encode("utf-8"))
+                else:
+                    seen_lines.add(key)
+                    kept_lines.append(line)
+            if duplicate_bytes:
+                text = "".join(kept_lines)
+                staged_omissions.append({
+                    "policy": "dedupe",
+                    "reason": "repeated line collapsed within record",
+                    "ids": [record_id],
+                    "bytes": duplicate_bytes,
+                })
+
+        processed_bytes = len(text.encode("utf-8"))
+        excerpt, start_char = _bounded_slice(
+            text,
+            -1 if is_pinned else limit_chars,
+            None,
+            bounds_strategy,
+        )
+        if not is_pinned:
+            remaining_bytes = max(0, budget_bytes - unpinned_budget_used)
+            if len(excerpt.encode("utf-8")) > remaining_bytes:
+                if remaining_bytes < MIN_PARTIAL_BUDGET_BYTES:
+                    omissions.append({
+                        "policy": "total_bounds",
+                        "reason": "record exceeded remaining total token budget",
+                        "ids": [record_id],
+                        "bytes": source_bytes,
+                    })
+                    continue
+                excerpt, start_char = _bounded_slice(
+                    text, limit_chars, remaining_bytes, bounds_strategy
+                )
+            unpinned_budget_used += len(excerpt.encode("utf-8"))
+
+        excerpt_bytes = len(excerpt.encode("utf-8"))
+        start_byte = len(text[:start_char].encode("utf-8")) if excerpt else 0
+        bounds_dropped = processed_bytes - excerpt_bytes
+        if bounds_dropped > 0:
+            staged_omissions.append({
+                "policy": "bounds",
+                "reason": "record truncated to fit per-record or total token budget",
+                "ids": [record_id],
+                "bytes": bounds_dropped,
+            })
+
+        seen_hashes.add(source_hash)
+        omissions.extend(staged_omissions)
+        redactions.extend(staged_redactions)
+        referenced_bytes += excerpt_bytes
+        records.append({
+            "id": record_id,
+            "hash": source_hash,
+            "role": event.get("kind", "record"),
+            "span": {
+                "start": start_byte,
+                "end": start_byte + excerpt_bytes,
+                "total": processed_bytes,
+            },
+            "excerpt": excerpt,
+            "excerpt_hash": digest(excerpt.encode("utf-8")),
+        })
+
+    omitted_bytes = sum(int(item["bytes"]) for item in omissions)
+    balanced = captured_bytes == referenced_bytes + omitted_bytes
+    referenced_ids = {record["id"] for record in records}
+    omitted_ids = {rid for item in omissions for rid in item["ids"]}
+    partially_omitted = referenced_ids & omitted_ids
+    estimator_name = f"utf8_bytes_over_{bpt}"
+    before_bytes = sum(
+        len(store.get_object(e["id"])) for e in events if safe_object_exists(store, e["id"])
+    )
+    before = token_count_estimate(before_bytes, bpt)
+    after = token_count_estimate(referenced_bytes, bpt)
+    savings = round((1 - after / before) * 100, 2) if before else 0.0
+
+    return {
+        "policy": policy["name"],
+        "policy_hash": policy_hash,
+        "model": model,
+        "estimator": estimator_name,
+        "context_budget": context_budget,
+        "budget_enforced": False,
+        "records": records,
+        "omissions": omissions,
+        "redactions": redactions,
+        "unresolved": unresolved,
+        "coverage": {
+            "captured_bytes": captured_bytes,
+            "referenced_bytes": referenced_bytes,
+            "declared_omitted_bytes": omitted_bytes,
+            "balanced": balanced,
+        },
+        "id_accounting": {
+            "referenced_only_ids": sorted(referenced_ids - omitted_ids),
+            "partially_omitted_ids": sorted(partially_omitted),
+            "fully_omitted_ids": sorted(all_captured_ids - referenced_ids),
+        },
+        "strategy": {
+            "budget_tokens": budget_tokens,
+            "budget_bytes": budget_bytes,
+            "context_budget_tokens": cb_tokens,
+            "bounds_strategy": bounds_strategy,
+            "recent_first": recent_first,
+            "priority_kinds": priority_kinds,
+            "bytes_per_token": bpt,
+        },
+        "token_estimate": {
+            "before": before,
+            "after": after,
+            "saved_percent": savings,
+            "is_estimate": True,
+        },
+        "exit_reason": (
+            "stall" if unresolved or not balanced
+            else "budget" if any(o["policy"] in ("bounds", "total_bounds") for o in omissions)
+            else "green"
+        ),
+        "policy_object": policy,
+    }
+
+
 def cmd_project(args: argparse.Namespace) -> int:
     store = Store(Path(args.store))
     policy = validate_policy(load_json(args.policy))
@@ -729,7 +1122,7 @@ def projection_core(projection: Any) -> dict[str, Any]:
 
 
 def verify_projection(
-    store: Store, projection: Any
+    store: Store, projection: Any, expect_model: str | None = None
 ) -> tuple[bool, list[dict[str, Any]], bool, bool]:
     """Recompute all checks from store bytes; return (passed, checks, identity_ok, derived_ok)."""
     core = projection_core(projection)
@@ -796,6 +1189,41 @@ def verify_projection(
     checks.append({"check": "references_resolved", "pass": unresolved_ok})
     passed &= unresolved_ok
 
+    model_value = core.get("model")
+    model_declared = (
+        isinstance(model_value, str) and model_value.strip() not in ("", "unspecified")
+    )
+    checks.append({"check": "model_declared", "pass": model_declared})
+    passed &= model_declared
+
+    if expect_model is not None:
+        model_matches = model_value == expect_model
+        checks.append({"check": "model_matches", "pass": model_matches})
+        passed &= model_matches
+
+    if "id_accounting" in core:
+        accounting = core.get("id_accounting")
+        id_ok = False
+        if isinstance(accounting, dict):
+            try:
+                only = set(accounting.get("referenced_only_ids", []))
+                partial = set(accounting.get("partially_omitted_ids", []))
+                full = set(accounting.get("fully_omitted_ids", []))
+                captured = {
+                    e["id"] for e in store.events()
+                    if e.get("type") != "context_state"
+                }
+                id_ok = (
+                    not (only & partial)
+                    and not (only & full)
+                    and not (partial & full)
+                    and (only | partial | full) == captured
+                )
+            except TypeError:
+                id_ok = False
+        checks.append({"check": "id_accounting_partition", "pass": id_ok})
+        passed &= id_ok
+
     return bool(passed), checks, identity_ok, derived_ok
 
 
@@ -803,7 +1231,10 @@ def cmd_verify(args: argparse.Namespace) -> int:
     store = Store(Path(args.store))
     try:
         projection = load_json(args.projection)
-        passed, checks, _identity_ok, _derived_ok = verify_projection(store, projection)
+        expect_model = getattr(args, "expect_model", None) or None
+        passed, checks, _identity_ok, _derived_ok = verify_projection(
+            store, projection, expect_model=expect_model
+        )
     except CompactationError as exc:
         print(
             json.dumps(
@@ -823,16 +1254,83 @@ def cmd_verify(args: argparse.Namespace) -> int:
 def cmd_retrieve(args: argparse.Namespace) -> int:
     store = Store(Path(args.store))
     data = store.get_object(args.id)
+    if args.start_byte is None and args.end_byte is None:
+        start, end = 0, len(data)
+    else:
+        start = args.start_byte if args.start_byte is not None else 0
+        end = args.end_byte if args.end_byte is not None else len(data)
+    empty_slice = len(data) == 0 and start == 0 and end == 0
+    if start < 0 or end > len(data) or (end <= start and not empty_slice):
+        raise CompactationError(
+            f"invalid byte range [{start}, {end}) for {len(data)}-byte record",
+            EXIT_INPUT,
+        )
+    payload = data[start:end]
     if args.out and args.out != "-":
         out = guard_output_path(args.out, store)
-        atomic_write(out, data)
+        atomic_write(out, payload)
         print(
             json.dumps(
-                {"id": args.id, "bytes": len(data), "out": str(out)}, sort_keys=True
+                {
+                    "id": args.id,
+                    "bytes": len(payload),
+                    "total_bytes": len(data),
+                    "range": [start, end],
+                    "out": str(out),
+                },
+                sort_keys=True,
             )
         )
     else:
-        sys.stdout.buffer.write(data)
+        sys.stdout.buffer.write(payload)
+    return EXIT_OK
+
+
+def cmd_context(args: argparse.Namespace) -> int:
+    store = Store(Path(args.store))
+    store.init()
+    fields = (args.event, args.model, args.note or "", args.reason or "")
+    metadata_flags = detect_secrets(" ".join(fields).encode("utf-8"))
+    if metadata_flags and not args.allow_secrets:
+        raise CompactationError(
+            "secret-like patterns in context event (" + ", ".join(metadata_flags) + ")",
+            EXIT_REFUSED,
+        )
+    if args.allow_secrets and not args.reason:
+        raise CompactationError("--allow-secrets requires --reason", EXIT_REFUSED)
+
+    def clean_meta(value: str) -> str:
+        return REDACTED_METADATA if detect_secrets(value.encode("utf-8")) else value
+
+    context_event = clean_meta(args.event)
+    model = clean_meta(args.model)
+    note = clean_meta(args.note or "")
+    reason = clean_meta(args.reason or "")
+    stamp = now_iso()
+    event_id = digest(
+        canonical_json({
+            "context_event": context_event,
+            "model": model,
+            "note": note,
+            "time": stamp,
+        })
+    )
+    event = {
+        "id": event_id,
+        "hash": event_id,
+        "bytes": 0,
+        "type": "context_state",
+        "kind": "context_state",
+        "derived": True,
+        "context_event": context_event,
+        "model": model,
+        "note": note,
+        "metadata_secret_flags": metadata_flags,
+        "allow_reason": reason if args.allow_secrets else "",
+        "captured_at": stamp,
+    }
+    store.append(event)
+    print(json.dumps({"id": event_id, "type": "context_state"}, sort_keys=True))
     return EXIT_OK
 
 
@@ -842,27 +1340,61 @@ def cmd_ledger(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _valid_byte_range(value: Any, total: int) -> bool:
+    if (
+        not isinstance(value, list)
+        or len(value) != 2
+        or not all(isinstance(v, int) and not isinstance(v, bool) for v in value)
+    ):
+        return False
+    start, end = value
+    if start == 0 and end == 0 and total == 0:
+        return True
+    return 0 <= start < end <= total
+
+
 def cmd_report(args: argparse.Namespace) -> int:
-    """Render the stable report shape defined in COMPACTATION.md."""
+    """Render the stable report shape after verifying the projection."""
     store = Store(Path(args.store))
     projection = load_json(args.projection)
     core = projection_core(projection)
+    expect_model = getattr(args, "expect_model", None) or None
     try:
-        passed, _checks, identity_ok, derived_ok = verify_projection(store, projection)
+        passed, _checks, identity_ok, derived_ok = verify_projection(
+            store, projection, expect_model=expect_model
+        )
     except CompactationError as exc:
         raise CompactationError(
             f"cannot verify projection for report: {exc}", EXIT_INTEGRITY
         ) from exc
-    if not identity_ok or not derived_ok:
+    if not passed:
         raise CompactationError(
-            "projection failed identity/derivation verification; refusing to report",
-            EXIT_INTEGRITY,
+            "projection failed verification (integrity, model, or references); refusing to report",
+            EXIT_INTEGRITY if (not identity_ok or not derived_ok) else EXIT_POLICY,
         )
     claims = load_json(args.claims)
     if not isinstance(claims, list):
         raise CompactationError("claims must be a JSON list", EXIT_INPUT)
 
-    available = {record["id"]: record for record in core.get("records", [])}
+    store_records: dict[str, dict[str, Any]] = {}
+    for event in store.events():
+        if event.get("type") == "context_state":
+            continue
+        kind = event.get("kind", "record")
+        store_records[event["id"]] = {
+            "kind": kind,
+            "hash": event_hash(event, event["id"]),
+            "derived": bool(event.get("derived", kind in DERIVED_KINDS)),
+        }
+
+    policy_object = core.get("policy_object") if isinstance(core.get("policy_object"), dict) else {}
+    policy_name = str(policy_object.get("name", core.get("policy", "policy")))
+    redact_rules = [
+        (re.compile(str(rule["pattern"])), str(rule["replacement"]))
+        for rule in policy_object.get("redact", [])
+        if isinstance(rule, dict) and "pattern" in rule and "replacement" in rule
+    ]
+
     coverage = core.get("coverage", {})
     estimate = core.get("token_estimate", {})
     records = core.get("records", [])
@@ -883,7 +1415,7 @@ def cmd_report(args: argparse.Namespace) -> int:
         "Records: "
         + (", ".join(
             f"{str(record.get('id', ''))[:16]}:{record.get('role')} "
-            f"({record.get('span', {}).get('end', 0)} bytes)"
+            f"({len(str(record.get('excerpt', '')).encode('utf-8'))} bytes)"
             for record in records
         ) if records else "none"),
         "Omitted: "
@@ -903,68 +1435,104 @@ def cmd_report(args: argparse.Namespace) -> int:
     ]
 
     all_cited = True
-    integrity = "verified" if passed else "invalidated and re-derived"
     rehydrated: list[str] = []
-    verbatim: list[str] = []
+    excerpts: list[str] = []
+    claim_notes: list[str] = []
     unverified: list[str] = []
 
     for index, claim in enumerate(claims, start=1):
         statement = claim.get("claim") if isinstance(claim, dict) else None
-        ids = claim.get("record_ids", []) if isinstance(claim, dict) else []
-        if not statement or not isinstance(ids, list):
+        ids = claim.get("record_ids", []) if isinstance(claim, dict) else None
+        byte_ranges = claim.get("byte_ranges", {}) if isinstance(claim, dict) else {}
+        if not isinstance(statement, str) or not statement.strip() or not isinstance(ids, list) or not isinstance(byte_ranges, dict):
             unverified.append(f"{index}. UNVERIFIED - malformed claim entry")
             all_cited = False
             continue
-        valid_ids = [rid for rid in ids if isinstance(rid, str) and rid in available]
-        if not valid_ids:
-            unverified.append(
-                f"{index}. UNVERIFIED - {statement} - no cited record in projection"
+
+        cited: list[tuple[str, bytes, int, int, int]] = []
+        seen_ids: set[str] = set()
+        saw_derived = False
+        bad_range_ids: list[str] = []
+        for rid in ids:
+            if not isinstance(rid, str) or rid in seen_ids:
+                continue
+            seen_ids.add(rid)
+            meta = store_records.get(rid)
+            if meta is None:
+                continue
+            if meta["derived"]:
+                saw_derived = True
+                continue
+            raw = store.get_object(rid)
+            if digest(raw) != meta["hash"]:
+                continue
+            if rid in byte_ranges:
+                if not _valid_byte_range(byte_ranges[rid], len(raw)):
+                    bad_range_ids.append(rid)
+                    continue
+                start, end = byte_ranges[rid]
+            else:
+                start, end = 0, min(len(raw), DEFAULT_REPORT_SLICE_BYTES)
+            cited.append((rid, raw, start, end, len(raw)))
+
+        if not cited:
+            reason = (
+                "only derived/summary records cited; cite primary evidence"
+                if saw_derived
+                else "no primary evidence record in store"
             )
+            if bad_range_ids and len(bad_range_ids) == len(seen_ids):
+                reason = "invalid byte range for cited record(s)"
+            unverified.append(f"{index}. UNVERIFIED - {statement} - {reason}")
             all_cited = False
             continue
-        for record_id in valid_ids:
-            try:
-                raw = store.get_object(record_id)
-            except CompactationError:
-                unverified.append(
-                    f"{index}. UNVERIFIED - {statement} - record {record_id[:16]} unavailable"
-                )
-                integrity = "invalidated and re-derived"
-                all_cited = False
-                continue
-            if digest(raw) != available[record_id].get("hash"):
-                unverified.append(
-                    f"{index}. UNVERIFIED - {statement} - integrity failure on {record_id[:16]}"
-                )
-                integrity = "invalidated and re-derived"
-                all_cited = False
-                continue
-            rehydrated.append(record_id[:16])
-            excerpt = raw.decode("utf-8", errors="replace")[:500]
-            verbatim.extend([
-                f"### {record_id[:16]}",
+
+        short_ids = []
+        for rid, raw, start, end, total_bytes in cited:
+            rehydrated.append(rid[:16])
+            short_ids.append(rid[:16])
+            chunk_text = raw[start:end].decode("utf-8", errors="replace")
+            redacted_display = False
+            for pattern, replacement in redact_rules:
+                next_text = pattern.sub(lambda _m: replacement, chunk_text)
+                if next_text != chunk_text:
+                    redacted_display = True
+                chunk_text = next_text
+            note_bits = []
+            if start != 0 or end != total_bytes:
+                note_bits.append(f"bytes {start}..{end} of {total_bytes} bytes")
+            else:
+                note_bits.append(f"{total_bytes} bytes, full record")
+            if redacted_display:
+                note_bits.append(f"display redacted by policy {policy_name}; stored bytes unchanged")
+            excerpts.extend([
+                f"### {rid[:16]} ({store_records[rid]['kind']}) - {'; '.join(note_bits)}",
                 "```text",
-                *excerpt.splitlines(),
+                *chunk_text.splitlines(),
                 "```",
                 "",
             ])
-
-    for record_id in core.get("unresolved", []):
-        unverified.append(f"unresolved reference {str(record_id)[:16]} - not used as evidence")
+        claim_notes.append(f"- Claim {index}: {statement} -> cited {', '.join(short_ids)}")
 
     lines.append(
         "Rehydrated for decisions: "
         + (", ".join(dict.fromkeys(rehydrated)) if rehydrated else "none")
     )
-    lines.append(f"Integrity: {integrity}")
+    lines.append("Integrity: verified")
     lines.append("UNVERIFIED: " + (" ; ".join(unverified) if unverified else "none"))
     lines.append("")
     lines.append("Validation status: unvalidated (see docs/VALIDATION.md)")
     lines.append("")
-    if verbatim:
-        lines.append("### Verbatim rehydrated evidence")
+    lines.append("### Claims and citations")
+    lines.append("")
+    lines.extend(claim_notes or ["- No cited claims."])
+    for note in unverified:
+        lines.append(f"- {note}")
+    lines.append("")
+    if excerpts:
+        lines.append("### Rehydrated evidence excerpts (hash-verified from store)")
         lines.append("")
-        lines.extend(verbatim)
+        lines.extend(excerpts)
 
     payload = "\n".join(lines).encode("utf-8")
     if args.out and args.out != "-":
@@ -973,8 +1541,6 @@ def cmd_report(args: argparse.Namespace) -> int:
         print(json.dumps({"report": str(out), "all_claims_cited": all_cited}))
     else:
         sys.stdout.buffer.write(payload)
-    if integrity != "verified":
-        return EXIT_INTEGRITY
     return EXIT_OK if all_cited else EXIT_POLICY
 
 
@@ -1019,9 +1585,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_capture.add_argument("--kind", default="log")
     p_capture.add_argument("--model", default="unspecified")
     p_capture.add_argument("--note", default="")
+    p_capture.add_argument(
+        "--derived", action="store_true",
+        help="mark as derived summary/context (never primary evidence for claims)",
+    )
     p_capture.add_argument("--allow-secrets", action="store_true")
     p_capture.add_argument("--reason", default="")
     p_capture.set_defaults(func=cmd_capture)
+
+    p_context = sub.add_parser("context", help="log a context-state event (e.g. provider compaction)")
+    p_context.add_argument("--event", default="provider_compaction")
+    p_context.add_argument("--model", default="unspecified")
+    p_context.add_argument("--note", default="")
+    p_context.add_argument("--allow-secrets", action="store_true")
+    p_context.add_argument("--reason", default="")
+    p_context.set_defaults(func=cmd_context)
 
     p_project = sub.add_parser("project", help="derive a compact projection")
     p_project.add_argument("--policy", required=True)
@@ -1034,13 +1612,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_project.set_defaults(func=cmd_project)
 
-    p_verify = sub.add_parser("verify", help="verify hashes, references, coverage")
+    p_verify = sub.add_parser("verify", help="verify hashes, references, coverage, model")
     p_verify.add_argument("--projection", required=True)
+    p_verify.add_argument("--expect-model", default="")
     p_verify.set_defaults(func=cmd_verify)
 
-    p_retrieve = sub.add_parser("retrieve", help="restore verbatim bytes by ID")
+    p_retrieve = sub.add_parser("retrieve", help="restore hash-verified bytes or a byte range by ID")
     p_retrieve.add_argument("--id", required=True)
     p_retrieve.add_argument("--out", default="-")
+    p_retrieve.add_argument("--start-byte", type=int, default=None)
+    p_retrieve.add_argument("--end-byte", type=int, default=None)
     p_retrieve.set_defaults(func=cmd_retrieve)
 
     p_ledger = sub.add_parser("ledger", help="print the append-only event ledger")
@@ -1051,6 +1632,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_report.add_argument("--claims", required=True)
     p_report.add_argument("--scope", default="session")
     p_report.add_argument("--out", default="-")
+    p_report.add_argument("--expect-model", default="")
     p_report.set_defaults(func=cmd_report)
 
     p_estimate = sub.add_parser("estimate", help="estimate tokens with the named heuristic")

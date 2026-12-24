@@ -37,6 +37,10 @@ a token saving cannot mask a provenance failure.
 - Control: the same model, task, budget, and tool access without
   `COMPACTATION.md` or the reference CLI.
 - Treatment: the same setup with the standard active and the CLI available.
+  Pin the release tag (for example `v0.1.0`) and the exact policy JSON (such as
+  `default-policy.json` or a task policy pre-registered per task) for both arms'
+  scoring rules so policy tuning cannot be adjusted mid-study. Report policy
+  versions and hashes alongside model versions.
 - Pre-register the task set, acceptance checks, and scoring rubric before runs.
 - Use at least two model families; record family and version per session.
 - Use isolated checkouts or worktrees so one session cannot contaminate another.
