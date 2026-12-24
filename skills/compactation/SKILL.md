@@ -22,21 +22,11 @@ derivatives).
 
 ## What this gives you
 
-Compactation strategy is deciding what stays in the model's context window, what
-gets left out, and how you get exact bytes back when a decision depends on them.
-This skill does three things to make that work:
-
-1. **Gets raw bytes out of context without losing them.** Tool output, logs, and
-   test runs go into an on-disk store keyed by SHA-256 before you summarize them.
-   Your context only holds a small projection plus record IDs.
-2. **Sizes the projection to the model you are actually using.** `project` takes
-   the model name and context budget, spends a declared fraction of that budget on
-   evidence, prefers kinds you mark as high priority, favors recent records over
-   stale noise, and truncates from the head of a log (keeping the tail, where
-   errors usually live).
-3. **Pulls exact bytes back on demand.** `retrieve` restores a whole record or a
-   specific byte range after verifying its hash, so rehydrating proof for one
-   claim does not refill your context with the whole log.
+Raw tool output, logs, and test runs go into a SHA-256 content-addressed store
+before you summarize them; `project` builds a working projection sized to your
+real model and declared budget; `retrieve` restores whole records or exact byte
+ranges after hash verification; `report` emits a claims JSON a verifier can
+check against the store.
 
 The skill instructs you, the current agent. It is not a runtime budget enforcer,
 a scheduler, or a kill switch. `budget_enforced` is always `false` from the CLI:
