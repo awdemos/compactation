@@ -153,6 +153,36 @@ def detect_secrets(data: bytes) -> list[str]:
     return sorted(found)
 
 
+def redact_joined_metadata(fields: list[tuple[str, str]]) -> tuple[dict[str, str], list[str]]:
+    """Redact every field overlapping a joined-metadata secret match span."""
+    present = [(key, val) for key, val in fields if val]
+    spans: dict[str, list[tuple[int, int]]] = {}
+    pos = 0
+    for index, (key, val) in enumerate(present):
+        end = pos + len(val)
+        spans.setdefault(key, []).append((pos, end))
+        pos = end + 1
+    joined = " ".join(val for _key, val in present)
+    match_spans = [
+        (m.start(), m.end())
+        for _name, pattern in SECRET_PATTERNS
+        for m in pattern.finditer(joined)
+    ]
+    metadata_flags = detect_secrets(joined.encode("utf-8"))
+    cleaned: dict[str, str] = {}
+    for key, val in present:
+        overlaps = any(
+            s < me and ms < e
+            for s, e in spans[key]
+            for ms, me in match_spans
+        )
+        if overlaps or detect_secrets(val.encode("utf-8")):
+            cleaned[key] = REDACTED_METADATA
+        else:
+            cleaned[key] = val
+    return cleaned, metadata_flags
+
+
 def atomic_write(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".compactation-", dir=str(path.parent))
@@ -263,6 +293,10 @@ class Store:
                 raise CompactationError(
                     f"ledger line {number} has an invalid byte count", EXIT_INTEGRITY
                 )
+            if "kind" in event and not isinstance(event["kind"], str):
+                raise CompactationError(
+                    f"ledger line {number} has a non-string kind", EXIT_INTEGRITY
+                )
             result.append(event)
         return result
 
@@ -315,12 +349,13 @@ def cmd_capture(args: argparse.Namespace) -> int:
     store.init()
     data, source = read_source(args.file)
     flags = detect_secrets(data)
-    metadata = " ".join(
-        part for part in (
-            args.note or "", args.reason or "", args.kind, args.model, source
-        ) if part
-    )
-    metadata_flags = detect_secrets(metadata.encode("utf-8"))
+    cleaned_meta, metadata_flags = redact_joined_metadata([
+        ("note", args.note or ""),
+        ("reason", args.reason or ""),
+        ("kind", args.kind),
+        ("model", args.model),
+        ("source", source),
+    ])
     all_flags = sorted(set(flags) | set(metadata_flags))
     if all_flags and not args.allow_secrets:
         raise CompactationError(
@@ -339,18 +374,11 @@ def cmd_capture(args: argparse.Namespace) -> int:
         if event.get("type") != "context_state"
     } if object_existed else set()
     duplicate = record_id in existing
-    note = args.note or ""
-    reason = args.reason or ""
-    safe_kind, safe_model, safe_source = args.kind, args.model, source
-    if metadata_flags:
-        def clean_meta(value: str) -> str:
-            return REDACTED_METADATA if detect_secrets(value.encode("utf-8")) else value
-
-        note = clean_meta(note)
-        reason = clean_meta(reason)
-        safe_kind = clean_meta(safe_kind)
-        safe_model = clean_meta(safe_model)
-        safe_source = clean_meta(safe_source)
+    note = cleaned_meta.get("note", "")
+    reason = cleaned_meta.get("reason", "")
+    safe_kind = cleaned_meta.get("kind", args.kind)
+    safe_model = cleaned_meta.get("model", args.model)
+    safe_source = cleaned_meta.get("source", source)
     is_derived = bool(getattr(args, "derived", False)) or args.kind in DERIVED_KINDS
     store.put_object(data)
     if not duplicate:
@@ -485,7 +513,9 @@ def validate_policy(policy: Any) -> dict[str, Any]:
         if isinstance(fraction, bool) or not isinstance(fraction, (int, float)) or not (0 < fraction <= 1):
             raise CompactationError("context_fraction must be a number in (0, 1]", EXIT_INPUT)
     for record_id in policy["keep_ids"]:
-        Store.validate_id(str(record_id))
+        if not isinstance(record_id, str):
+            raise CompactationError("keep_ids entries must be strings", EXIT_INPUT)
+        Store.validate_id(record_id)
     if len(policy["redact"]) > 32:
         raise CompactationError("at most 32 redact rules are allowed", EXIT_INPUT)
     if "context_budget" in policy and not (
@@ -497,11 +527,15 @@ def validate_policy(policy: Any) -> dict[str, Any]:
     ):
         raise CompactationError("policy.context_budget must be a string or integer", EXIT_INPUT)
     for rule in policy["redact"]:
-        if not isinstance(rule, dict) or "pattern" not in rule or "replacement" not in rule:
+        if (
+            not isinstance(rule, dict)
+            or not isinstance(rule.get("pattern"), str)
+            or not isinstance(rule.get("replacement"), str)
+        ):
             raise CompactationError(
                 "each redact rule needs pattern and replacement strings", EXIT_INPUT
             )
-        pattern_text = str(rule["pattern"])
+        pattern_text = rule["pattern"]
         if len(pattern_text) > 256:
             raise CompactationError("redact pattern is too long", EXIT_INPUT)
         if not safe_redact_pattern(pattern_text):
@@ -1289,8 +1323,12 @@ def cmd_retrieve(args: argparse.Namespace) -> int:
 def cmd_context(args: argparse.Namespace) -> int:
     store = Store(Path(args.store))
     store.init()
-    fields = (args.event, args.model, args.note or "", args.reason or "")
-    metadata_flags = detect_secrets(" ".join(fields).encode("utf-8"))
+    cleaned, metadata_flags = redact_joined_metadata([
+        ("event", args.event),
+        ("model", args.model),
+        ("note", args.note or ""),
+        ("reason", args.reason or ""),
+    ])
     if metadata_flags and not args.allow_secrets:
         raise CompactationError(
             "secret-like patterns in context event (" + ", ".join(metadata_flags) + ")",
@@ -1299,20 +1337,19 @@ def cmd_context(args: argparse.Namespace) -> int:
     if args.allow_secrets and not args.reason:
         raise CompactationError("--allow-secrets requires --reason", EXIT_REFUSED)
 
-    def clean_meta(value: str) -> str:
-        return REDACTED_METADATA if detect_secrets(value.encode("utf-8")) else value
-
-    context_event = clean_meta(args.event)
-    model = clean_meta(args.model)
-    note = clean_meta(args.note or "")
-    reason = clean_meta(args.reason or "")
+    context_event = cleaned.get("event", args.event)
+    model = cleaned.get("model", args.model)
+    note = cleaned.get("note", args.note or "")
+    reason = cleaned.get("reason", args.reason or "")
     stamp = now_iso()
+    seq = len(store.events())
     event_id = digest(
         canonical_json({
             "context_event": context_event,
             "model": model,
             "note": note,
             "time": stamp,
+            "seq": seq,
         })
     )
     event = {
@@ -1325,6 +1362,7 @@ def cmd_context(args: argparse.Namespace) -> int:
         "context_event": context_event,
         "model": model,
         "note": note,
+        "seq": seq,
         "metadata_secret_flags": metadata_flags,
         "allow_reason": reason if args.allow_secrets else "",
         "captured_at": stamp,
@@ -1338,6 +1376,43 @@ def cmd_ledger(args: argparse.Namespace) -> int:
     for event in Store(Path(args.store)).events():
         print(json.dumps(event, sort_keys=True))
     return EXIT_OK
+
+
+def _masked_record_bytes(
+    raw: bytes, rules: list[tuple[re.Pattern[str], str]]
+) -> tuple[bytes, list[tuple[int, int]]]:
+    """Return space-masked bytes and merged byte intervals for all rule matches.
+
+    Matching runs on the FULL decoded record before any byte slicing so a slice
+    boundary can never cut a secret into an unmatched fragment. Byte offsets
+    into the returned buffer equal offsets into `raw` whenever `raw` is valid
+    UTF-8.
+    """
+    text = raw.decode("utf-8", errors="replace")
+    intervals_char: list[tuple[int, int]] = []
+    for pattern, _replacement in rules:
+        for m in pattern.finditer(text):
+            if m.end() > m.start():
+                intervals_char.append((m.start(), m.end()))
+    intervals_char.sort()
+    merged: list[tuple[int, int]] = []
+    for start, end in intervals_char:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+
+    out = bytearray()
+    byte_intervals: list[tuple[int, int]] = []
+    cursor = 0
+    for cs, ce in merged:
+        out.extend(text[cursor:cs].encode("utf-8"))
+        m_start = len(out)
+        out.extend(b" " * len(text[cs:ce].encode("utf-8")))
+        byte_intervals.append((m_start, len(out)))
+        cursor = ce
+    out.extend(text[cursor:].encode("utf-8"))
+    return bytes(out), byte_intervals
 
 
 def _valid_byte_range(value: Any, total: int) -> bool:
@@ -1491,13 +1566,23 @@ def cmd_report(args: argparse.Namespace) -> int:
         for rid, raw, start, end, total_bytes in cited:
             rehydrated.append(rid[:16])
             short_ids.append(rid[:16])
-            chunk_text = raw[start:end].decode("utf-8", errors="replace")
+            masked_bytes, intervals = _masked_record_bytes(raw, redact_rules)
+            s_idx = min(start, len(masked_bytes))
+            e_idx = min(end, len(masked_bytes))
+            pieces: list[str] = []
+            pos = s_idx
             redacted_display = False
-            for pattern, replacement in redact_rules:
-                next_text = pattern.sub(lambda _m: replacement, chunk_text)
-                if next_text != chunk_text:
-                    redacted_display = True
-                chunk_text = next_text
+            for mbs, mbe in intervals:
+                if mbe <= s_idx or mbs >= e_idx:
+                    continue
+                redacted_display = True
+                if mbs > pos:
+                    pieces.append(masked_bytes[pos:min(mbs, e_idx)].decode("utf-8", errors="replace"))
+                pieces.append("[REDACTED]")
+                pos = max(pos, min(mbe, e_idx))
+            if pos < e_idx:
+                pieces.append(masked_bytes[pos:e_idx].decode("utf-8", errors="replace"))
+            chunk_text = "".join(pieces)
             note_bits = []
             if start != 0 or end != total_bytes:
                 note_bits.append(f"bytes {start}..{end} of {total_bytes} bytes")
