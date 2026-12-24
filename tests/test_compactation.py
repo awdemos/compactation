@@ -679,10 +679,10 @@ class CompactationTests(unittest.TestCase):
         return json.loads(result.stdout), result.returncode
 
     def test_skill_bundles_matching_cli_and_valid_policy(self) -> None:
-        bundled = ROOT / "skill" / "compactation" / "compactation.py"
+        bundled = ROOT / "skills" / "compactation" / "compactation.py"
         self.assertEqual(bundled.read_bytes(), TOOL.read_bytes())
         policy = compactation.validate_policy(
-            json.loads((ROOT / "skill/compactation/default-policy.json").read_text())
+            json.loads((ROOT / "skills/compactation/default-policy.json").read_text())
         )
         self.assertEqual(policy["schema"], "compactation/policy/0.1.0")
 
@@ -1041,9 +1041,9 @@ class CompactationTests(unittest.TestCase):
             return match.group(1)
 
         canonical = block(ROOT / "COMPACTATION.md")
-        self.assertEqual(block(ROOT / "skill/compactation/SKILL.md"), canonical)
-        self.assertEqual(block(ROOT / "skill/compactation/default-protocol.md"), canonical)
-        skill = (ROOT / "skill/compactation/SKILL.md").read_text()
+        self.assertEqual(block(ROOT / "skills/compactation/SKILL.md"), canonical)
+        self.assertEqual(block(ROOT / "skills/compactation/default-protocol.md"), canonical)
+        skill = (ROOT / "skills/compactation/SKILL.md").read_text()
         self.assertNotIn("claude-sonnet", skill)
         self.assertIn("default-protocol.md", skill)
         self.assertIn("default-policy.json", skill)

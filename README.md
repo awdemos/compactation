@@ -7,7 +7,7 @@ it dropped, and re-checks consequential claims against those bytes before
 asserting them.
 
 - [COMPACTATION.md](./COMPACTATION.md) - the agent-readable contract you copy into your repo
-- [skill/compactation/SKILL.md](./skill/compactation/SKILL.md) - the installable skill
+- [skills/compactation/SKILL.md](./skills/compactation/SKILL.md) - the installable skill
 - [tools/compactation.py](./tools/compactation.py) - the dependency-free reference CLI
 - [index.html](./index.html) - the landing page source (Cloudflare Workers Assets)
 
@@ -65,10 +65,10 @@ Never present it as a measured result, and never drop evidence to chase it.
 Read the standard and skill:
 
 - [COMPACTATION.md](./COMPACTATION.md) - canonical contract and seven protocol rules
-- [skill/compactation/SKILL.md](./skill/compactation/SKILL.md) - the installable skill
-- [skill/compactation/default-protocol.md](./skill/compactation/default-protocol.md) - fallback protocol when a repo has no `COMPACTATION.md`
-- [skill/compactation/default-policy.json](./skill/compactation/default-policy.json) - ready-to-run v0.1.0 policy bundled in the skill
-- [skill/compactation/compactation.py](./skill/compactation/compactation.py) - CLI copy bundled in the skill (byte-identical to `tools/compactation.py`)
+- [skills/compactation/SKILL.md](./skills/compactation/SKILL.md) - the installable skill
+- [skills/compactation/default-protocol.md](./skills/compactation/default-protocol.md) - fallback protocol when a repo has no `COMPACTATION.md`
+- [skills/compactation/default-policy.json](./skills/compactation/default-policy.json) - ready-to-run v0.1.0 policy bundled in the skill
+- [skills/compactation/compactation.py](./skills/compactation/compactation.py) - CLI copy bundled in the skill (byte-identical to `tools/compactation.py`)
 
 Use the tool and examples:
 
@@ -132,7 +132,7 @@ fix that depends on earlier tool output.
 
 ```sh
 git clone https://github.com/awdemos/compactation.git
-cp -r compactation/skill/compactation ~/.claude/skills/
+cp -r compactation/skills/compactation ~/.claude/skills/
 # or ~/.kimi-code/skills/ for Kimi Code
 ```
 
@@ -154,7 +154,7 @@ The CLI has no third-party dependencies and provides `init`, `capture`,
 python3 tools/compactation.py --store .compactation init
 pytest -q 2>&1 | python3 tools/compactation.py --store .compactation capture --kind test --model <active-model> --file -
 python3 tools/compactation.py --store .compactation project \
-  --policy skill/compactation/default-policy.json --model <active-model> --context-budget 200k --out projection.json
+  --policy skills/compactation/default-policy.json --model <active-model> --context-budget 200k --out projection.json
 python3 tools/compactation.py --store .compactation verify --projection projection.json --expect-model <active-model>
 python3 tools/compactation.py --store .compactation retrieve --id <record-id> --start-byte 1024 --end-byte 4096 --out slice.bin
 python3 tools/compactation.py --store .compactation report \
@@ -164,7 +164,7 @@ python3 tools/compactation.py --store .compactation report \
 `claims.json` is a list of `{"claim": "...", "record_ids": ["<id>"], "byte_ranges": {"<id>": [start, end]}}`
 entries (`byte_ranges` optional). v0.1.0 policies use
 `"schema": "compactation/policy/0.1.0"`; the full field table is in
-`skill/compactation/SKILL.md`. Legacy `0.0.1` and `0.0.2` policy schemas keep
+`skills/compactation/SKILL.md`. Legacy `0.0.1` and `0.0.2` policy schemas keep
 their original derivation so older projections still verify.
 
 This repo's `.gitignore` ignores `.compactation/`. Never commit captured stores
@@ -198,7 +198,7 @@ and `https://www.compactation.dev`.
 If a repo contains `COMPACTATION.md`, its rules are binding. Read it before
 compacting, before a model switch, and before writing a report that depends on
 prior context. If no file is present but the user asks for compactation, use
-`skill/compactation/SKILL.md` and its bundled `default-protocol.md`. Capture
+`skills/compactation/SKILL.md` and its bundled `default-protocol.md`. Capture
 first, size the projection to the active model's budget, verify with
 `--expect-model`, rehydrate primary bytes before claiming, and mark the 37
 percent expectation UNVALIDATED.

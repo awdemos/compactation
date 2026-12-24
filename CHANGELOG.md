@@ -8,6 +8,9 @@ original derivation.
 
 ## [Unreleased]
 
+- Rename `skill/` to `skills/` so the installable skill follows the canonical Hermes/skills.sh path convention (`skills/<name>/`), matching the sibling awdemos standard repos. Live references updated in `AGENTS.md`, `README.md`, `COMPACTATION.md`, `docs/`, and `tests/`; the released `v0.1.0` checksum block and `sbom.spdx.json` still describe tag `v0.1.0` and keep their historical paths. Install identifier becomes `awdemos/compactation/skills/compactation`.
+- Add Hermes skill metadata (`version`, `author`, `license`, `platforms`, `metadata.hermes` with `upstream` repo/path pointer) to `skills/compactation/SKILL.md`, matching the canonical shape in awdemos/loopsandgraphs. (Docs/metadata-only; no protocol or policy change.)
+
 - Add root `AGENTS.md` with repository invariants, sync rules, reviewer commands, governance, and the signed-tag-before-deploy release gate order.
 - Add a copy-paste adopter `AGENTS.md` snippet to `README.md` so harnesses that only auto-load `AGENTS.md`/`CLAUDE.md` pick up `COMPACTATION.md` in adopting repos. (Docs-only; `v0.1.0` release checksums and SBOM still describe tag `v0.1.0`.)
 

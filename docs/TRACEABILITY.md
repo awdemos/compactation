@@ -83,7 +83,7 @@ site copy presents the figure as a measured guarantee.
 | `context` (context-state events) | `context` | Covered (added in v0.1.0) |
 | `estimate` | `estimate` | Covered |
 | Bounded rehydration | `retrieve --start-byte` / `--end-byte` | Covered (added in v0.1.0) |
-| Bundled skill CLI and policy | `skill/compactation/compactation.py`, `default-policy.json` | Covered; parity and policy tests assert sync with `tools/compactation.py` |
+| Bundled skill CLI and policy | `skills/compactation/compactation.py`, `default-policy.json` | Covered; parity and policy tests assert sync with `tools/compactation.py` |
 | Enforced budgets | none | Explicitly external |
 | Triggers and kill switch | none | Explicitly external |
 | Isolated verifier context | independent process or different model family outside the CLI | Explicitly external |

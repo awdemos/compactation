@@ -126,7 +126,7 @@ also provides `context` and `estimate` as standard additional commands.
 | `ledger` | Show the append-only event sequence, including `context_state` events. Earlier entries must remain a prefix of later ones under tool operations. |
 
 Policy and claim input formats for the reference CLI are specified in
-`skill/compactation/SKILL.md` (fields table and JSON examples). Claims are a JSON
+`skills/compactation/SKILL.md` (fields table and JSON examples). Claims are a JSON
 list of `{"claim": string, "record_ids": [ids...], "byte_ranges"?: {id: [start, end]}}`.
 
 ## Model strategy
