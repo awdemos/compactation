@@ -1044,7 +1044,7 @@ class CompactationTests(unittest.TestCase):
         self.assertEqual(block(ROOT / "skills/compactation/SKILL.md"), canonical)
         self.assertEqual(block(ROOT / "skills/compactation/default-protocol.md"), canonical)
         skill = (ROOT / "skills/compactation/SKILL.md").read_text()
-        self.assertNotIn("claude-sonnet", skill)
+        self.assertNotIn("assistant-model-sonnet", skill)
         self.assertIn("default-protocol.md", skill)
         self.assertIn("default-policy.json", skill)
 

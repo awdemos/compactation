@@ -62,7 +62,7 @@ git clone https://github.com/awdemos/compactation.git
 cp -r compactation/skill/compactation <your-agent-skills-directory>/
 ```
 
-Copy the `compactation` directory into the skills directory your agent already uses. Two known examples are `~/.claude/skills/` and `~/.kimi-code/skills/`; the directory has to exist on your machine first.
+Copy the `compactation` directory into the skills directory your agent already uses. Two known examples are `~/.assistant/skills/` and `~/.kimi-code/skills/`; the directory has to exist on your machine first.
 
 Then say **"compact this session"**, **"manage context with compactation"**, or **"plan this with an evidence ledger"**. The skill looks for your repo's `COMPACTATION.md` and follows it. Without one it uses the bundled `default-protocol.md`.
 
