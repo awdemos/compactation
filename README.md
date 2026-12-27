@@ -1,5 +1,12 @@
 # compactation.dev
 
+<!-- product-intro-video -->
+<a href="https://github.com/awdemos/compactation/releases/download/intro-video/awdemos-compactation-intro.mp4"><img src="https://github.com/awdemos/compactation/releases/download/intro-video/awdemos-compactation-preview.gif" alt="Compactation intro video preview (click for full video with sound)" width="100%"></a>
+
+<p align="center"><a href="https://github.com/awdemos/compactation/releases/download/intro-video/awdemos-compactation-intro.mp4">Watch or download the intro video with sound (MP4)</a> | <a href="https://github.com/awdemos/compactation/releases/download/intro-video/awdemos-compactation-poster.jpg">Poster image</a></p>
+<!-- /product-intro-video -->
+
+
 Compactation is a written standard for coding agents that shrink their working context. The agent may drop detail, but it saves the original bytes first, declares what it dropped, and re-checks any consequential claim against those bytes before using it. This repo holds the standard, an installable agent skill, a dependency-free Python reference CLI, and the static site at [compactation.dev](https://compactation.dev).
 
 ## Terms used here
