@@ -1,5 +1,7 @@
 # compactation.dev
 
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/awdemos)
+
 Compactation is a written standard for coding agents that shrink their working context. The agent may drop detail, but it saves the original bytes first, declares what it dropped, and re-checks any consequential claim against those bytes before using it. This repo holds the standard, an installable agent skill, a dependency-free Python reference CLI, and the static site at [compactation.dev](https://compactation.dev).
 
 ## Terms used here
